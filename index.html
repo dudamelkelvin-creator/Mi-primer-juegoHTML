@@ -49,12 +49,14 @@
     html, body {
       width: 100%;
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
       background: var(--bg);
       color: var(--text);
       font-family: var(--font-body);
       user-select: none;
       -webkit-user-select: none;
+      overscroll-behavior: none;
     }
 
     button, input, textarea {
@@ -82,6 +84,7 @@
       inset: 0;
       width: 100%;
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
     }
 
@@ -742,17 +745,24 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 12px 16px;
+      padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
       z-index: 6;
     }
     .hud-top {
       display: grid;
-      grid-template-columns: 1fr 78px 1fr;
-      gap: 12px;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 10px;
       align-items: start;
-      max-width: 1180px;
+      max-width: 1240px;
       width: 100%;
       margin: 0 auto;
+    }
+    .hud-center-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      pointer-events: auto;
     }
     .fighter-hud {
       display: flex;
@@ -850,15 +860,16 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      min-width: 72px;
       background: rgba(10, 10, 14, 0.78);
       border: 1.5px solid rgba(255,255,255,0.25);
       border-radius: 6px;
-      padding: 4px 6px 6px;
+      padding: 3px 8px 5px;
       text-shadow: 0 2px 8px rgba(0,0,0,0.9);
     }
     .hud-timer-num {
       font-family: var(--font-display);
-      font-size: 38px;
+      font-size: 34px;
       font-weight: 800;
       line-height: 0.95;
     }
@@ -869,18 +880,29 @@
       white-space: nowrap;
     }
     .hud-top-tools {
-      position: absolute;
-      top: 12px;
-      right: 14px;
       display: flex;
-      gap: 6px;
+      align-items: center;
+      gap: 4px;
       pointer-events: auto;
-      z-index: 12;
     }
+    .hud-mini-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: rgba(14, 14, 20, 0.76);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.85);
+      flex-shrink: 0;
+    }
+    .hud-mini-btn:hover { background: rgba(28, 28, 38, 0.92); color: #fff; border-color: rgba(255,255,255,0.45); }
+    .hud-mini-btn.exit-btn { color: #fca5a5; border-color: rgba(239, 68, 68, 0.38); }
     .fight-banner {
       position: absolute;
       left: 50%;
-      top: 42%;
+      top: 44%;
       transform: translate(-50%, -50%);
       text-align: center;
       pointer-events: none;
@@ -888,7 +910,7 @@
     }
     .fight-banner-main {
       font-family: var(--font-display);
-      font-size: clamp(46px, 8vw, 92px);
+      font-size: clamp(42px, 8vw, 88px);
       font-weight: 800;
       letter-spacing: 0.04em;
       line-height: 0.95;
@@ -904,7 +926,7 @@
     }
     .disconnect-alert {
       position: absolute;
-      top: 84px;
+      top: 108px;
       left: 50%;
       transform: translateX(-50%);
       background: rgba(153, 27, 27, 0.92);
@@ -929,7 +951,7 @@
     .ps2-controls {
       position: absolute;
       inset: auto 0 0 0;
-      padding: 0 18px max(14px, env(safe-area-inset-bottom));
+      padding: 0 max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
@@ -1188,14 +1210,27 @@
       .currencies-bar { gap: 10px; font-size: 12px; }
     }
     @media (max-height: 520px) {
-      .lobby-topbar { height: 46px; padding: 0 12px; }
-      .lobby-main { padding: 10px 12px; gap: 10px; }
+      .lobby-topbar { height: 46px; padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); }
+      .lobby-main { padding: 10px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left)); gap: 10px; }
       .mode-card { min-height: 92px; padding: 12px 14px; }
       .mode-card-title { font-size: 22px; }
       .select-arena { gap: 10px; }
       .select-preview { max-height: 220px; padding: 10px; }
-      .dpad { transform: scale(0.88); transform-origin: bottom left; }
-      .action-pad { transform: scale(0.88); transform-origin: bottom right; }
+      .fhud-name { font-size: 17px; }
+      .fhud-sub { font-size: 11px; }
+      .hp-track { height: 14px; }
+      .sp-track { height: 6px; }
+      .hud-timer-num { font-size: 28px; }
+      .hud-timer-box { min-width: 60px; padding: 2px 6px 4px; }
+      .hud-mini-btn { width: 25px; height: 25px; }
+      .dpad { transform: scale(0.84); transform-origin: bottom left; }
+      .action-pad { transform: scale(0.84); transform-origin: bottom right; }
+    }
+    @media (max-height: 360px) {
+      .dpad { transform: scale(0.72); transform-origin: bottom left; }
+      .action-pad { transform: scale(0.72); transform-origin: bottom right; }
+      .hp-track { height: 11px; }
+      .hud-timer-num { font-size: 24px; }
     }
   </style>
 </head>
@@ -1280,6 +1315,7 @@
 
       <div class="topbar-actions">
         <button id="btnTransferOpen" class="btn-diamond" type="button" onclick="openTransferModal()">Transferir</button>
+        <button id="btnFullscreenLobby" class="btn-icon" type="button" title="Pantalla completa" onclick="toggleFullscreen()"></button>
         <button id="btnMuteLobby" class="btn-icon" type="button" title="Silenciar / Activar sonido" onclick="toggleMute()"></button>
         <button class="btn-icon" type="button" title="Cerrar sesión" onclick="handleSignOut()">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -1457,16 +1493,6 @@
   <section id="fightScreen" class="screen hidden">
     <canvas id="fightCanvas"></canvas>
 
-    <div class="hud-top-tools">
-      <button id="btnToggleTouch" class="btn-icon" type="button" title="Mostrar / Ocultar controles táctiles" onclick="toggleTouchOverlay()">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>
-      </button>
-      <button id="btnMuteFight" class="btn-icon" type="button" title="Silenciar / Activar sonido" onclick="toggleMute()"></button>
-      <button class="btn-icon" type="button" title="Salir al lobby" onclick="confirmLeaveFight()">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-      </button>
-    </div>
-
     <div class="fight-hud">
       <div class="hud-top">
         <div class="fighter-hud p1">
@@ -1486,9 +1512,21 @@
           </div>
         </div>
 
-        <div class="hud-timer-box">
-          <div id="hudTimer" class="hud-timer-num tabular">60</div>
-          <div id="hudRoundLbl" class="hud-timer-round">R1</div>
+        <div class="hud-center-col">
+          <div class="hud-timer-box">
+            <div id="hudTimer" class="hud-timer-num tabular">60</div>
+            <div id="hudRoundLbl" class="hud-timer-round">R1</div>
+          </div>
+          <div class="hud-top-tools">
+            <button id="btnFullscreenFight" class="hud-mini-btn" type="button" title="Pantalla completa" onclick="toggleFullscreen()"></button>
+            <button id="btnToggleTouch" class="hud-mini-btn" type="button" title="Mostrar / Ocultar controles táctiles" onclick="toggleTouchOverlay()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>
+            </button>
+            <button id="btnMuteFight" class="hud-mini-btn" type="button" title="Silenciar / Activar sonido" onclick="toggleMute()"></button>
+            <button class="hud-mini-btn exit-btn" type="button" title="Salir al lobby" onclick="confirmLeaveFight()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
         </div>
 
         <div class="fighter-hud p2">
@@ -1914,6 +1952,46 @@
         if (this.musicEl) this.musicEl.muted = this.muted;
       }
     };
+
+    function fullscreenIconSvg(isFs) {
+      return isFs
+        ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>`
+        : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>`;
+    }
+
+    function isFullscreenActive() {
+      return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
+    function syncFullscreenButtons() {
+      const active = isFullscreenActive();
+      ['btnFullscreenLobby', 'btnFullscreenFight'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) {
+          b.innerHTML = fullscreenIconSvg(active);
+          b.title = active ? 'Salir de pantalla completa' : 'Pantalla completa';
+        }
+      });
+    }
+
+    function toggleFullscreen() {
+      const doc = document;
+      const el = doc.documentElement;
+      if (!isFullscreenActive()) {
+        const fn = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+        if (fn) {
+          Promise.resolve(fn.call(el)).then(() => {
+            if (screen.orientation && screen.orientation.lock) {
+              screen.orientation.lock('landscape').catch(() => {});
+            }
+          }).catch(() => {});
+        }
+      } else {
+        const ex = doc.exitFullscreen || doc.webkitExitFullscreen || doc.msExitFullscreen;
+        if (ex) Promise.resolve(ex.call(doc)).catch(() => {});
+      }
+      setTimeout(syncFullscreenButtons, 120);
+    }
 
     function toggleMute() {
       AudioSys.muted = !AudioSys.muted;
@@ -4773,8 +4851,9 @@
       const canvas = document.getElementById('fightCanvas');
       if (!canvas) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      const vv = window.visualViewport;
+      const w = vv ? vv.width : window.innerWidth;
+      const h = vv ? vv.height : window.innerHeight;
       canvas.width = Math.floor(w * dpr);
       canvas.height = Math.floor(h * dpr);
     }
@@ -4886,47 +4965,48 @@
       const ch = canvas.height;
       ctx.clearRect(0, 0, cw, ch);
 
-      // Escalar arena 1280x720 cubriendo pantalla y centrando suelo
-      const scale = Math.max(cw / ARENA_W, ch / ARENA_H);
-      const offsetX = (cw - ARENA_W * scale) * 0.5;
-      const offsetY = (ch - ARENA_H * scale) * 0.5;
       const sx = fight.shake ? (Math.random() - 0.5) * fight.shake * 2 : 0;
       const sy = fight.shake ? (Math.random() - 0.5) * fight.shake * 2 : 0;
 
-      ctx.save();
-      ctx.translate(offsetX + sx * scale, offsetY + sy * scale);
-      ctx.scale(scale, scale);
-
-      // Fondo escenario (imagen o degradado oscuro elegante de respaldo)
+      // 1) Fondo de escenario SIEMPRE en modo cover sin bordes negros ni recortes laterales
       const stageRec = loadStageImage(fight.stage);
+      const bgScale = Math.max(cw / ARENA_W, ch / ARENA_H);
+      ctx.save();
       if (stageRec && stageRec.loaded && !stageRec.failed) {
         const img = stageRec.img;
         const ir = img.naturalWidth / img.naturalHeight;
-        const ar = ARENA_W / ARENA_H;
-        let dw = ARENA_W, dh = ARENA_H, dx = 0, dy = 0;
-        if (ir > ar) { dw = ARENA_H * ir; dx = (ARENA_W - dw) * 0.5; }
-        else { dh = ARENA_W / ir; dy = (ARENA_H - dh) * 0.5; }
-        ctx.drawImage(img, dx, dy, dw, dh);
+        const cr = cw / ch;
+        let dw = cw, dh = ch, dx = 0, dy = 0;
+        if (ir > cr) { dw = ch * ir; dx = (cw - dw) * 0.5; }
+        else { dh = cw / ir; dy = (ch - dh) * 0.5; }
+        ctx.drawImage(img, dx + sx * bgScale, dy + sy * bgScale, dw, dh);
         ctx.fillStyle = 'rgba(0,0,0,0.22)';
-        ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+        ctx.fillRect(0, 0, cw, ch);
       } else {
-        const g = ctx.createLinearGradient(0, 0, 0, ARENA_H);
+        const g = ctx.createLinearGradient(0, 0, 0, ch);
         const cols = fight.stage.fallbackGradient || ['#1a1314', '#2e1e19', '#0c090a'];
         g.addColorStop(0, cols[0]);
         g.addColorStop(0.68, cols[1]);
         g.addColorStop(1, cols[2]);
         ctx.fillStyle = g;
-        ctx.fillRect(0, 0, ARENA_W, ARENA_H);
-        // Tatami / paneles de dojo de respaldo
+        ctx.fillRect(0, 0, cw, ch);
+        const floorY = ch * (fight.stage.groundY || 0.84);
         ctx.fillStyle = 'rgba(0,0,0,0.34)';
-        ctx.fillRect(0, fight.groundY - 4, ARENA_W, ARENA_H - fight.groundY + 4);
+        ctx.fillRect(0, floorY - 4, cw, ch - floorY + 4);
         ctx.strokeStyle = 'rgba(255,255,255,0.08)';
         ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(0, fight.groundY); ctx.lineTo(ARENA_W, fight.groundY); ctx.stroke();
-        for (let i = 1; i < 6; i++) {
-          ctx.beginPath(); ctx.moveTo(i * 213, 80); ctx.lineTo(i * 213, fight.groundY); ctx.stroke();
-        }
+        ctx.beginPath(); ctx.moveTo(0, floorY); ctx.lineTo(cw, floorY); ctx.stroke();
       }
+      ctx.restore();
+
+      // 2) Arena y luchadores en modo contain: pies, cuerpos y techo 100% visibles en cualquier teléfono
+      const scale = Math.min(cw / ARENA_W, ch / ARENA_H);
+      const offsetX = (cw - ARENA_W * scale) * 0.5;
+      const offsetY = (ch - ARENA_H * scale) * 0.82;
+
+      ctx.save();
+      ctx.translate(offsetX + sx * scale, offsetY + sy * scale);
+      ctx.scale(scale, scale);
 
       // Motas de luz ambiental del dojo
       fight.motes.forEach(m => {
@@ -5121,7 +5201,7 @@
        ===================================================================== */
     Object.assign(window, {
       setAuthTab, handleAuthSubmit, enterLocalMode, handleSignOut,
-      toggleMute, togglePanel, focusPanel, buyUpgrade, copyText,
+      toggleMute, toggleFullscreen, togglePanel, focusPanel, buyUpgrade, copyText,
       sendFriendRequestById, sendFriendRequestDirect, acceptFriendRequest,
       rejectFriendRequest, removeFriend, openChatModal, sendChatMessage,
       openTransferModal, executeDiamondTransfer, closeModal,
@@ -5134,7 +5214,13 @@
 
     function bootstrap() {
       AudioSys.syncButtons();
+      syncFullscreenButtons();
       bindTouchControls();
+      document.addEventListener('fullscreenchange', () => { syncFullscreenButtons(); if (fight.active) resizeFightCanvas(); });
+      document.addEventListener('webkitfullscreenchange', () => { syncFullscreenButtons(); if (fight.active) resizeFightCanvas(); });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', () => { if (fight.active) resizeFightCanvas(); });
+      }
 
       // Precargar escenario inicial y sprites en segundo plano sin bloquear
       const st = STAGES_REGISTRY[0];
