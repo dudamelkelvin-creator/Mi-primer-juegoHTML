@@ -1,0 +1,6 @@
+{
+  "name": "Lucha Dojo",
+  "description": "Juego de pelea 2D multijugador en línea con rangos, mejoras, amigos, sprites 256x256 y controles táctiles estilo PS2.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
