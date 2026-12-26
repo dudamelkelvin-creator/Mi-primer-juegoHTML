@@ -4185,6 +4185,10 @@
     const JUMP_VEL = -820;
     const WALK_SPEED = 290;
     const RUN_SPEED = 520;
+    const BACKDASH_SPEED = WALK_SPEED * 0.8 * 2.85; // ~2.85x velocidad de retroceso normal
+    const BACKDASH_DURATION = 0.20; // 200 ms
+    const BACKDASH_COOLDOWN = 0.50; // 500 ms
+    const BACKDASH_TAP_MS = 280;
     const ATTACK_RANGE = 162;
     const SPECIAL_RANGE = 225;
     const BLOCK_SENSE_RANGE = 250;
@@ -4192,7 +4196,7 @@
     const input = {
       left: false, right: false, up: false, down: false,
       b1: false, b2: false, sp: false,
-      justB1: false, justB2: false, justSp: false, justUp: false,
+      justB1: false, justB2: false, justSp: false, justUp: false, justBackdash: false,
       lastTapDir: 0, lastTapTime: 0, runningDir: 0
     };
 
@@ -4268,7 +4272,12 @@
         blocking: false,
         crouching: false,
         shieldFlash: 0,
-        running: false
+        running: false,
+        backdashTimer: 0,
+        backdashCooldown: 0,
+        backdashTrailAccum: 0,
+        backdashActiveNet: false,
+        backdashTrail: []
       };
     }
 
@@ -4352,6 +4361,11 @@
       fight.p1.hitstunTimer = 0;
       fight.p1.blocking = false;
       fight.p1.crouching = false;
+      fight.p1.backdashTimer = 0;
+      fight.p1.backdashCooldown = 0;
+      fight.p1.backdashTrailAccum = 0;
+      fight.p1.backdashActiveNet = false;
+      fight.p1.backdashTrail = [];
 
       fight.p2.x = ARENA_W * 0.70;
       fight.p2.y = fight.groundY;
@@ -4365,6 +4379,11 @@
       fight.p2.hitstunTimer = 0;
       fight.p2.blocking = false;
       fight.p2.crouching = false;
+      fight.p2.backdashTimer = 0;
+      fight.p2.backdashCooldown = 0;
+      fight.p2.backdashTrailAccum = 0;
+      fight.p2.backdashActiveNet = false;
+      fight.p2.backdashTrail = [];
 
       showBanner(isExtra ? 'ROUND EXTRA' : `ROUND ${fight.roundNum}`, 'Prepárate');
       AudioSys.bell();
@@ -4541,16 +4560,19 @@
 
       f.hitFlash = Math.max(0, f.hitFlash - dt);
       f.shieldFlash = Math.max(0, f.shieldFlash - dt);
+      f.backdashCooldown = Math.max(0, f.backdashCooldown - dt);
       f.animTime += dt;
 
       if (f.hitstunTimer > 0) {
         f.hitstunTimer -= dt;
+        f.backdashTimer = 0;
         f.blocking = false;
         f.vx *= Math.pow(0.08, dt);
         if (f.hitstunTimer <= 0 && f.hp > 0) setFighterAnim(f, 'idle');
       } else if (fight.phase === 'fighting') {
         const attacking = isAttackAnim(f.anim);
         if (attacking) {
+          f.backdashTimer = 0;
           const def = ANIM_MAP[f.anim];
           const frame = Math.floor(f.animTime * def.fps);
           f.vx *= Math.pow(0.06, dt);
@@ -4568,63 +4590,99 @@
             f.attackKind = null;
             setFighterAnim(f, 'idle');
           }
-        } else {
-          // Controles de movimiento, correr, agachar y auto-bloqueo
-          const moveDir = (ctrl.right ? 1 : 0) - (ctrl.left ? 1 : 0);
-          const holdingBack = moveDir !== 0 && moveDir === -f.facing;
-          const oppDist = Math.abs(opp.x - f.x);
-          const oppAttackingNear = oppDist <= BLOCK_SENSE_RANGE && isAttackAnim(opp.anim);
-
-          if (ctrl.down && f.grounded) {
-            f.crouching = true;
+        } else if (f.backdashTimer > 0) {
+          // Desplazamiento rápido hacia atrás (backdash)
+          f.backdashTimer -= dt;
+          f.blocking = false;
+          f.crouching = false;
+          f.vx = -f.facing * BACKDASH_SPEED;
+          setFighterAnim(f, 'walkBack');
+          f.animTime += dt * 0.65;
+          f.backdashTrailAccum += dt;
+          if (f.backdashTrailAccum >= 0.045) {
+            f.backdashTrailAccum = 0;
+            spawnBackdashTrail(f);
+          }
+          if (f.backdashTimer <= 0) {
+            f.backdashTimer = 0;
             f.vx = 0;
-            if (oppAttackingNear) {
-              f.blocking = true;
-              setFighterAnim(f, 'crouchBlock');
-            } else {
-              f.blocking = false;
-              setFighterAnim(f, 'crouchBlock');
-            }
-          } else {
+            f.backdashCooldown = BACKDASH_COOLDOWN;
+            if (f.grounded) setFighterAnim(f, 'idle');
+          }
+        } else {
+          // Activar backdash al detectar doble toque rápido hacia atrás
+          if (ctrl.backdash && f.grounded && !f.crouching && f.backdashCooldown <= 0) {
+            f.backdashTimer = BACKDASH_DURATION;
+            f.backdashTrailAccum = 0;
+            f.blocking = false;
             f.crouching = false;
-            if (holdingBack && oppAttackingNear && f.grounded) {
-              f.blocking = true;
+            f.vx = -f.facing * BACKDASH_SPEED;
+            setFighterAnim(f, 'walkBack');
+            spawnBackdashTrail(f);
+            spawnDust(f.x + f.facing * 14, f.y);
+            spawnDust(f.x, f.y);
+            spawnDust(f.x - f.facing * 10, f.y);
+            AudioSys.swing();
+            if (fight.online) fight.syncAccum = 0.04;
+          } else {
+            // Controles de movimiento, correr, agachar y auto-bloqueo
+            const moveDir = (ctrl.right ? 1 : 0) - (ctrl.left ? 1 : 0);
+            const holdingBack = moveDir !== 0 && moveDir === -f.facing;
+            const oppDist = Math.abs(opp.x - f.x);
+            const oppAttackingNear = oppDist <= BLOCK_SENSE_RANGE && isAttackAnim(opp.anim);
+
+            if (ctrl.down && f.grounded) {
+              f.crouching = true;
               f.vx = 0;
-              setFighterAnim(f, 'block');
-            } else {
-              f.blocking = false;
-              if (moveDir !== 0) {
-                const isForward = moveDir === f.facing;
-                const isRunning = isForward && ctrl.running;
-                const spd = isRunning ? RUN_SPEED : (isForward ? WALK_SPEED : WALK_SPEED * 0.8);
-                f.vx = moveDir * spd;
-                if (f.grounded) {
-                  setFighterAnim(f, isRunning ? 'run' : (isForward ? 'walk' : 'walkBack'));
-                  if (isRunning && Math.random() < 0.35) spawnDust(f.x - f.facing * 18, f.y);
-                }
+              if (oppAttackingNear) {
+                f.blocking = true;
+                setFighterAnim(f, 'crouchBlock');
               } else {
+                f.blocking = false;
+                setFighterAnim(f, 'crouchBlock');
+              }
+            } else {
+              f.crouching = false;
+              if (holdingBack && oppAttackingNear && f.grounded) {
+                f.blocking = true;
                 f.vx = 0;
-                if (f.grounded) setFighterAnim(f, 'idle');
+                setFighterAnim(f, 'block');
+              } else {
+                f.blocking = false;
+                if (moveDir !== 0) {
+                  const isForward = moveDir === f.facing;
+                  const isRunning = isForward && ctrl.running;
+                  const spd = isRunning ? RUN_SPEED : (isForward ? WALK_SPEED : WALK_SPEED * 0.8);
+                  f.vx = moveDir * spd;
+                  if (f.grounded) {
+                    setFighterAnim(f, isRunning ? 'run' : (isForward ? 'walk' : 'walkBack'));
+                    if (isRunning && Math.random() < 0.35) spawnDust(f.x - f.facing * 18, f.y);
+                  }
+                } else {
+                  f.vx = 0;
+                  if (f.grounded) setFighterAnim(f, 'idle');
+                }
               }
             }
-          }
 
-          if (ctrl.jump && f.grounded && !f.crouching) {
-            f.vy = JUMP_VEL;
-            f.grounded = false;
-            setFighterAnim(f, 'jump');
-            spawnDust(f.x, f.y);
-          }
+            if (ctrl.jump && f.grounded && !f.crouching) {
+              f.vy = JUMP_VEL;
+              f.grounded = false;
+              setFighterAnim(f, 'jump');
+              spawnDust(f.x, f.y);
+            }
 
-          if (ctrl.sp && f.special >= 100) {
-            tryStartAttack(f, 'special');
-          } else if (ctrl.b1) {
-            tryStartAttack(f, f.crouching ? 'crouchAttack' : 'attack1');
-          } else if (ctrl.b2) {
-            tryStartAttack(f, f.crouching ? 'crouchAttack' : 'attack2');
+            if (ctrl.sp && f.special >= 100) {
+              tryStartAttack(f, 'special');
+            } else if (ctrl.b1) {
+              tryStartAttack(f, f.crouching ? 'crouchAttack' : 'attack1');
+            } else if (ctrl.b2) {
+              tryStartAttack(f, f.crouching ? 'crouchAttack' : 'attack2');
+            }
           }
         }
       } else {
+        f.backdashTimer = 0;
         f.vx *= Math.pow(0.05, dt);
         f.blocking = false;
       }
@@ -4972,6 +5030,7 @@
         opp.facing = st.facing;
         opp.blocking = Boolean(st.blocking);
         opp.crouching = Boolean(st.crouching);
+        opp.backdashActiveNet = Boolean(st.backdash);
         if (opp.anim !== st.anim) {
           opp.anim = st.anim;
           opp.animTime = st.animTime || 0;
@@ -5008,6 +5067,7 @@
         special: Math.round(me.special),
         blocking: me.blocking,
         crouching: me.crouching,
+        backdash: me.backdashTimer > 0,
         ts: Date.now()
       }).catch(() => {});
     }
@@ -5074,6 +5134,7 @@
       input.justB2 = false;
       input.justSp = false;
       input.justUp = false;
+      input.justBackdash = false;
 
       fight.rafId = requestAnimationFrame(fightLoop);
     }
@@ -5108,6 +5169,7 @@
         b1: input.justB1,
         b2: input.justB2,
         sp: input.justSp,
+        backdash: input.justBackdash,
         running: input.runningDir !== 0 && ((input.runningDir < 0 && input.left) || (input.runningDir > 0 && input.right))
       };
 
@@ -5118,6 +5180,13 @@
         opp.animTime += dt;
         opp.hitFlash = Math.max(0, opp.hitFlash - dt);
         opp.shieldFlash = Math.max(0, opp.shieldFlash - dt);
+        if (opp.backdashActiveNet) {
+          opp.backdashTrailAccum += dt;
+          if (opp.backdashTrailAccum >= 0.045) {
+            opp.backdashTrailAccum = 0;
+            spawnBackdashTrail(opp);
+          }
+        }
         separateFighters();
         fight.syncAccum += dt;
         if (fight.syncAccum >= 0.04) {
@@ -5132,6 +5201,15 @@
       }
 
       if (fight.phase === 'fighting') checkRoundEndConditions();
+
+      // Estelas de backdash
+      [fight.p1, fight.p2].forEach(f => {
+        if (!f || !f.backdashTrail) return;
+        f.backdashTrail = f.backdashTrail.filter(tr => {
+          tr.life -= dt;
+          return tr.life > 0;
+        });
+      });
 
       // Partículas, polvo y números de daño
       fight.particles = fight.particles.filter(p => {
@@ -5154,6 +5232,21 @@
       });
 
       updateFightHUD();
+    }
+
+    function spawnBackdashTrail(f) {
+      if (!f.backdashTrail) f.backdashTrail = [];
+      const animDef = ANIM_MAP[f.anim] || ANIM_MAP.walkBack;
+      f.backdashTrail.push({
+        x: f.x,
+        y: f.y,
+        facing: f.facing,
+        anim: f.anim,
+        frameIdx: Math.floor(f.animTime * animDef.fps),
+        life: 0.22,
+        maxLife: 0.22
+      });
+      if (f.backdashTrail.length > 5) f.backdashTrail.shift();
     }
 
     function renderFightCanvas(sec) {
@@ -5226,6 +5319,27 @@
         ctx.fillStyle = `rgba(0, 0, 0, ${0.46 * hRatio})`;
         ctx.beginPath(); ctx.ellipse(f.x, fight.groundY + 2, 52 * hRatio, 10 * hRatio, 0, 0, Math.PI * 2); ctx.fill();
 
+        // Estela translúcida del backdash
+        if (f.backdashTrail && f.backdashTrail.length) {
+          f.backdashTrail.forEach(tr => {
+            ctx.save();
+            ctx.globalAlpha = (tr.life / tr.maxLife) * 0.34;
+            drawFighterVisual(ctx, {
+              charDef: f.charDef,
+              x: tr.x,
+              y: tr.y,
+              facing: tr.facing,
+              animName: tr.anim,
+              frameIdx: tr.frameIdx,
+              scale: 1.0,
+              mirrorTint: f.role === 'p2' && fight.mirrorP2,
+              hitFlash: false,
+              time: sec
+            });
+            ctx.restore();
+          });
+        }
+
         const animDef = ANIM_MAP[f.anim] || ANIM_MAP.idle;
         const frameIdx = Math.floor(f.animTime * animDef.fps);
         drawFighterVisual(ctx, {
@@ -5289,7 +5403,7 @@
     function clearHeldInputs() {
       input.left = input.right = input.up = input.down = false;
       input.b1 = input.b2 = input.sp = false;
-      input.justB1 = input.justB2 = input.justSp = input.justUp = false;
+      input.justB1 = input.justB2 = input.justSp = input.justUp = input.justBackdash = false;
       input.runningDir = 0;
       document.querySelectorAll('.dpad-btn, .ps2-act').forEach(b => b.classList.remove('active'));
     }
@@ -5308,7 +5422,18 @@
 
     function registerDirectionTap(dir) {
       const now = performance.now();
-      if (input.lastTapDir === dir && now - input.lastTapTime < 280) {
+      const isDouble = input.lastTapDir === dir && now - input.lastTapTime < BACKDASH_TAP_MS;
+      const myF = fight.active ? (fight.myRole === 'p2' ? fight.p2 : fight.p1) : null;
+
+      if (isDouble && myF && dir === -myF.facing) {
+        input.justBackdash = true;
+        input.runningDir = 0;
+        input.lastTapDir = 0;
+        input.lastTapTime = 0;
+        return;
+      }
+
+      if (isDouble) {
         input.runningDir = dir;
       } else {
         input.runningDir = 0;
