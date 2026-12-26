@@ -694,23 +694,34 @@
     .roster-strip {
       display: flex;
       align-items: stretch;
-      justify-content: center;
-      gap: 12px;
+      justify-content: flex-start;
+      gap: 10px;
       flex-shrink: 0;
+      width: 100%;
       overflow-x: auto;
-      padding: 4px 2px;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      scroll-snap-type: x proximity;
+      padding: 6px 4px 10px;
+      touch-action: pan-x;
+    }
+    .roster-strip::before,
+    .roster-strip::after {
+      content: '';
+      margin: auto;
     }
     .char-card {
-      width: 170px;
+      width: 152px;
       flex-shrink: 0;
-      padding: 12px;
+      scroll-snap-align: start;
+      padding: 10px 12px;
       border-radius: 10px;
       background: var(--surface);
       border: 1px solid var(--border);
       text-align: left;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
     }
     .char-card.selected-p1 { border-color: var(--crimson); background: rgba(220, 38, 38, 0.14); }
     .char-card.selected-p2 { border-color: var(--diamond); }
@@ -1216,6 +1227,8 @@
       .mode-card-title { font-size: 22px; }
       .select-arena { gap: 10px; }
       .select-preview { max-height: 220px; padding: 10px; }
+      .char-card { width: 132px; padding: 8px 10px; }
+      .char-card-name { font-size: 18px; }
       .fhud-name { font-size: 17px; }
       .fhud-sub { font-size: 11px; }
       .hp-track { height: 14px; }
@@ -1655,6 +1668,136 @@
         fallbackColor: '#d97706',
         altColor: '#a855f7',
         styleKind: 'karate'
+      },
+      {
+        id: 'verdugo',
+        name: 'Verdugo',
+        fightingStyle: 'Combate Brutal',
+        tier: 'standard',
+        diamondCost: 0,
+        spriteSheetUrl: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798249890/Verdugo.png',
+        frameWidth: 256,
+        frameHeight: 256,
+        fallbackColor: '#7c3aed',
+        altColor: '#f97316',
+        styleKind: 'karate'
+      },
+      {
+        id: 'antuang',
+        name: 'Antuang',
+        fightingStyle: 'Artes Marciales',
+        tier: 'standard',
+        diamondCost: 0,
+        spriteSheetUrl: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798249912/Antuang.png',
+        frameWidth: 256,
+        frameHeight: 256,
+        fallbackColor: '#059669',
+        altColor: '#ec4899',
+        styleKind: 'boxing'
+      },
+      {
+        id: 'sasha',
+        name: 'Sasha',
+        fightingStyle: 'Kickboxing',
+        tier: 'standard',
+        diamondCost: 0,
+        spriteSheetUrl: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798249934/Sasha.png',
+        frameWidth: 256,
+        frameHeight: 256,
+        fallbackColor: '#db2777',
+        altColor: '#38bdf8',
+        styleKind: 'muaythai'
+      },
+      {
+        id: 'florin',
+        name: 'Florin',
+        fightingStyle: 'Técnica Ágil',
+        tier: 'standard',
+        diamondCost: 0,
+        spriteSheetUrl: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798250027/Florin.png',
+        frameWidth: 256,
+        frameHeight: 256,
+        fallbackColor: '#0891b2',
+        altColor: '#f59e0b',
+        styleKind: 'muaythai'
+      },
+      {
+        id: 'oswalt',
+        name: 'Oswalt',
+        fightingStyle: 'Boxeo Pesado',
+        tier: 'standard',
+        diamondCost: 0,
+        spriteSheetUrl: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798250053/Oswalt.png',
+        frameWidth: 256,
+        frameHeight: 256,
+        fallbackColor: '#4f46e5',
+        altColor: '#84cc16',
+        styleKind: 'boxing'
+      },
+      {
+        id: 'sun_shi',
+        name: 'Sun Shi',
+        fightingStyle: 'Kung Fu',
+        tier: 'standard',
+        diamondCost: 0,
+        spriteSheetUrl: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798250074/Sun_shi.png',
+        frameWidth: 256,
+        frameHeight: 256,
+        fallbackColor: '#eab308',
+        altColor: '#6366f1',
+        styleKind: 'karate'
+      },
+      {
+        id: '037',
+        name: '037',
+        fightingStyle: 'Combate Táctico',
+        tier: 'standard',
+        diamondCost: 0,
+        spriteSheetUrl: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798250093/037.png',
+        frameWidth: 256,
+        frameHeight: 256,
+        fallbackColor: '#64748b',
+        altColor: '#f43f5e',
+        styleKind: 'boxing'
+      },
+      {
+        id: 'gula',
+        name: 'Gula',
+        fightingStyle: 'Fuerza Salvaje',
+        tier: 'standard',
+        diamondCost: 0,
+        spriteSheetUrl: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798250112/Gula.png',
+        frameWidth: 256,
+        frameHeight: 256,
+        fallbackColor: '#84cc16',
+        altColor: '#c026d3',
+        styleKind: 'muaythai'
+      },
+      {
+        id: 'ms_marvin',
+        name: 'Ms Marvin',
+        fightingStyle: 'Estilo Especial',
+        tier: 'special',
+        diamondCost: 500,
+        spriteSheetUrl: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798249953/Ms_marvin.png',
+        frameWidth: 256,
+        frameHeight: 256,
+        fallbackColor: '#e11d48',
+        altColor: '#22d3ee',
+        styleKind: 'karate'
+      },
+      {
+        id: 'mr_marvin',
+        name: 'Mr Marvin',
+        fightingStyle: 'Estilo Especial',
+        tier: 'special',
+        diamondCost: 500,
+        spriteSheetUrl: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798249976/Mr_marvin.png',
+        frameWidth: 256,
+        frameHeight: 256,
+        fallbackColor: '#14b8a6',
+        altColor: '#fb7185',
+        styleKind: 'karate'
       }
     ];
 
@@ -1666,6 +1809,62 @@
         groundY: 0.84,
         musicUrl: '',
         fallbackGradient: ['#1a1314', '#2e1e19', '#0c090a']
+      },
+      {
+        id: 'dojo_2',
+        name: 'Dojo 2',
+        imageUrl: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798250127/Dojo_2.jpg',
+        groundY: 0.84,
+        musicUrl: '',
+        fallbackGradient: ['#171923', '#272c3f', '#0b0d14']
+      },
+      {
+        id: 'dojo_3',
+        name: 'Dojo 3',
+        imageUrl: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798250152/Dojo_3.jpg',
+        groundY: 0.84,
+        musicUrl: '',
+        fallbackGradient: ['#1f1614', '#3b241d', '#0e0a09']
+      },
+      {
+        id: 'dojo_4',
+        name: 'Dojo 4',
+        imageUrl: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798250170/Dojo__4.jpg',
+        groundY: 0.84,
+        musicUrl: '',
+        fallbackGradient: ['#131b1a', '#1f3330', '#090e0d']
+      },
+      {
+        id: 'dojo_5',
+        name: 'Dojo 5',
+        imageUrl: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798250189/Dojo_5.jpg',
+        groundY: 0.84,
+        musicUrl: '',
+        fallbackGradient: ['#1e1824', '#352640', '#0c0910']
+      },
+      {
+        id: 'dojo_6',
+        name: 'Dojo 6',
+        imageUrl: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798250206/Dojo_6.jpg',
+        groundY: 0.84,
+        musicUrl: '',
+        fallbackGradient: ['#1b1812', '#352c1b', '#0d0b08']
+      },
+      {
+        id: 'dojo_7',
+        name: 'Dojo 7',
+        imageUrl: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798250221/Dojo_7.jpg',
+        groundY: 0.84,
+        musicUrl: '',
+        fallbackGradient: ['#161820', '#2b2538', '#090a10']
+      },
+      {
+        id: 'dojo_8',
+        name: 'Dojo 8',
+        imageUrl: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798250236/Dojo_8.jpg',
+        groundY: 0.84,
+        musicUrl: '',
+        fallbackGradient: ['#211214', '#3f1c22', '#0d0708']
       }
     ];
 
@@ -5233,7 +5432,7 @@
         lobbyBg.onerror = () => { lobbyBg.style.display = 'none'; };
       }
       STAGES_REGISTRY.forEach(loadStageImage);
-      CHARACTERS_REGISTRY.forEach(loadSpriteSheet);
+      CHARACTERS_REGISTRY.slice(0, 2).forEach(loadSpriteSheet);
 
       if (firebaseReady && auth) {
         auth.onAuthStateChanged(fbUser => {
