@@ -2176,15 +2176,21 @@
     function toggleFullscreen() {
       const doc = document;
       const el = doc.documentElement;
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       if (!isFullscreenActive()) {
         const fn = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
-        if (fn) {
-          Promise.resolve(fn.call(el)).then(() => {
-            if (screen.orientation && screen.orientation.lock) {
-              screen.orientation.lock('landscape').catch(() => {});
-            }
-          }).catch(() => {});
+        if (isIOS || !fn) {
+          showToast('En iPhone: toca Compartir → Agregar a pantalla de inicio para jugar en pantalla completa', '', 5500);
+          return;
         }
+        Promise.resolve(fn.call(el)).then(() => {
+          if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock('landscape').catch(() => {});
+          }
+        }).catch(() => {
+          showToast('En iPhone: toca Compartir → Agregar a pantalla de inicio para jugar en pantalla completa', '', 5500);
+        });
       } else {
         const ex = doc.exitFullscreen || doc.webkitExitFullscreen || doc.msExitFullscreen;
         if (ex) Promise.resolve(ex.call(doc)).catch(() => {});
@@ -3725,6 +3731,9 @@
       await roomRef.set({
         mode: 'friendly',
         stageId: stage.id,
+        matchId: roomId,
+        player1: state.user.uid,
+        player2: friendUid,
         status: 'waiting',
         createdAt: Date.now(),
         players: {
@@ -3750,6 +3759,9 @@
         fromShortId: state.user.shortId,
         fromRank: state.user.rank || 0,
         roomId,
+        matchId: roomId,
+        player1: state.user.uid,
+        player2: friendUid,
         status: 'pending',
         createdAt: Date.now()
       });
@@ -3773,35 +3785,68 @@
         document.getElementById('loadingTimer').textContent = formatMMSS(state.matchmakingElapsed);
       }, 1000);
 
-      listenRoom(invRef.child('status'), 'value', snap => {
-        const st = snap.val();
-        if (st === 'accepted') {
-          clearMatchmakingTimers();
-          detachRoomListeners();
-          state.activeInviteId = null;
-          state.activeInviteTarget = null;
-          enterOnlineRoomSelection(roomId);
-        } else if (st === 'declined') {
-          clearMatchmakingTimers();
-          detachRoomListeners();
-          state.activeInviteId = null;
-          state.activeInviteTarget = null;
-          hideLoadingOverlay();
-          db.ref(`rooms/${roomId}`).remove().catch(() => {});
-          showToast(`${friendName} rechazó la invitación.`, '');
+      let handled = false;
+      const enterMatch = (targetId) => {
+        if (handled) return;
+        handled = true;
+        clearMatchmakingTimers();
+        detachRoomListeners();
+        invRef.onDisconnect().cancel().catch(() => {});
+        state.activeInviteId = null;
+        state.activeInviteTarget = null;
+        enterOnlineRoomSelection(targetId || roomId);
+      };
+      const handleDecline = () => {
+        if (handled) return;
+        handled = true;
+        clearMatchmakingTimers();
+        detachRoomListeners();
+        invRef.onDisconnect().cancel().catch(() => {});
+        state.activeInviteId = null;
+        state.activeInviteTarget = null;
+        state.activeRoomId = null;
+        hideLoadingOverlay();
+        roomRef.remove().catch(() => {});
+        showToast(`${friendName} rechazó la invitación.`, '');
+      };
+
+      // Listener principal sobre la sala (siempre legible por p1 y p2)
+      listenRoom(roomRef, 'value', snap => {
+        const room = snap.val();
+        if (!room) return;
+        const targetId = room.matchId || roomId;
+        if (room.status === 'accepted' || room.status === 'selecting') {
+          enterMatch(targetId);
+        } else if (room.status === 'declined') {
+          handleDecline();
         }
       });
+
+      // Listener complementario sobre la invitación (status / matchId)
+      const invCb = snap => {
+        const inv = snap.val();
+        if (!inv) return;
+        if (inv.status === 'accepted' && (inv.matchId || inv.roomId)) {
+          enterMatch(inv.matchId || inv.roomId);
+        } else if (inv.status === 'declined') {
+          handleDecline();
+        }
+      };
+      invRef.on('value', invCb, () => {});
+      state.roomListeners.push({ ref: invRef, ev: 'value', cb: invCb });
     }
 
     async function cancelFriendlyInvite() {
       clearMatchmakingTimers();
-      detachRoomListeners();
       if (db && state.activeInviteTarget && state.activeInviteId) {
-        await db.ref(`invites/${state.activeInviteTarget}/${state.activeInviteId}`).update({ status: 'cancelled' }).catch(() => {});
+        const invRef = db.ref(`invites/${state.activeInviteTarget}/${state.activeInviteId}`);
+        invRef.onDisconnect().cancel().catch(() => {});
+        await invRef.update({ status: 'cancelled' }).catch(() => {});
       }
       if (db && state.activeRoomId) {
         await db.ref(`rooms/${state.activeRoomId}`).remove().catch(() => {});
       }
+      detachRoomListeners();
       state.activeInviteId = null;
       state.activeInviteTarget = null;
       state.activeRoomId = null;
@@ -3812,13 +3857,14 @@
     function showFriendlyInviteToast(inv) {
       const id = `inv-${inv.inviteId}`;
       if (document.getElementById(id)) return;
+      const targetMatch = inv.matchId || inv.roomId;
       const toast = showToast(
         `${inv.fromUsername} te invitó a una pelea Amistosa.`,
         'ok',
         25000,
         `<div style="display:flex;gap:6px;">
-           <button class="small-btn accent" type="button" onclick="respondFriendlyInvite('${inv.inviteId}','${inv.roomId}',true,this)">Aceptar</button>
-           <button class="small-btn danger" type="button" onclick="respondFriendlyInvite('${inv.inviteId}','${inv.roomId}',false,this)">Rechazar</button>
+           <button class="small-btn accent" type="button" onclick="respondFriendlyInvite('${inv.inviteId}','${targetMatch}',true,this)">Aceptar</button>
+           <button class="small-btn danger" type="button" onclick="respondFriendlyInvite('${inv.inviteId}','${targetMatch}',false,this)">Rechazar</button>
          </div>`
       );
       if (toast) toast.id = id;
@@ -3831,6 +3877,7 @@
       const invRef = db.ref(`invites/${state.user.uid}/${inviteId}`);
       if (!accept) {
         await invRef.update({ status: 'declined' }).catch(() => {});
+        await db.ref(`rooms/${roomId}`).update({ status: 'declined' }).catch(() => {});
         return;
       }
       const snap = await invRef.once('value');
@@ -3839,10 +3886,27 @@
         showToast('La invitación ya no está disponible.', 'err');
         return;
       }
-      await db.ref(`rooms/${roomId}/players/p2/upgrades`).set(state.user.upgrades || {}).catch(() => {});
-      await db.ref(`rooms/${roomId}`).update({ status: 'selecting' }).catch(() => {});
-      await invRef.update({ status: 'accepted' }).catch(() => {});
-      enterOnlineRoomSelection(roomId);
+      const matchId = cur.matchId || cur.roomId || roomId;
+      const player1 = cur.player1 || cur.fromUid;
+      const player2 = cur.player2 || state.user.uid;
+
+      const roomUpdates = {};
+      roomUpdates['status'] = 'accepted';
+      roomUpdates['matchId'] = matchId;
+      roomUpdates['player1'] = player1;
+      roomUpdates['player2'] = player2;
+      roomUpdates['players/p2/upgrades'] = state.user.upgrades || {};
+      await db.ref(`rooms/${matchId}`).update(roomUpdates);
+
+      await invRef.update({
+        status: 'accepted',
+        matchId,
+        player1,
+        player2,
+        acceptedAt: Date.now()
+      }).catch(() => {});
+
+      enterOnlineRoomSelection(matchId);
     }
 
     /* =====================================================================
