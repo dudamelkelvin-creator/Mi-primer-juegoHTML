@@ -2827,6 +2827,9 @@
       matchmakingTimer: null,
       matchmakingPoll: null,
       matchmakingElapsed: 0,
+      roomJoinTimeout: null,
+      autoReturnTimer: null,
+      autoReturnInterval: null,
       activeInviteId: null,
       activeInviteTarget: null,
       activeRoomId: null,
@@ -3781,6 +3784,15 @@
       if (state.matchmakingPoll) { clearInterval(state.matchmakingPoll); state.matchmakingPoll = null; }
     }
 
+    function clearRoomJoinTimeout() {
+      if (state.roomJoinTimeout) { clearTimeout(state.roomJoinTimeout); state.roomJoinTimeout = null; }
+    }
+
+    function clearAutoReturnTimers() {
+      if (state.autoReturnTimer) { clearTimeout(state.autoReturnTimer); state.autoReturnTimer = null; }
+      if (state.autoReturnInterval) { clearInterval(state.autoReturnInterval); state.autoReturnInterval = null; }
+    }
+
     function detachRoomListeners() {
       state.roomListeners.forEach(({ ref, ev, cb }) => {
         try { ref.off(ev, cb); } catch (e) {}
@@ -3799,11 +3811,16 @@
         return;
       }
       clearMatchmakingTimers();
+      clearRoomJoinTimeout();
+      clearAutoReturnTimers();
       detachRoomListeners();
       state.matchmakingElapsed = 0;
 
       const myUid = state.user.uid;
       const myQueueRef = db.ref(`matchmaking_queue/${myUid}`);
+      const myAssignRef = db.ref(`matchmakingAssignments/${myUid}`);
+      // Limpiar cualquier asignación previa obsoleta antes de entrar a la cola
+      await myAssignRef.remove().catch(() => {});
       await myQueueRef.onDisconnect().remove().catch(() => {});
       await myQueueRef.set({
         uid: myUid,
@@ -3813,6 +3830,8 @@
         battlePoints: state.user.battlePoints || 0,
         upgrades: state.user.upgrades || { hp: 0, dmg: 0, res: 0, blk: 0 },
         roomId: null,
+        matchId: null,
+        matchedBy: null,
         matchedWith: null,
         joinedAt: Date.now()
       });
@@ -3835,10 +3854,23 @@
         if (matched || !roomId) return;
         matched = true;
         clearMatchmakingTimers();
-        await myQueueRef.remove().catch(() => {});
+        detachRoomListeners();
+        await Promise.all([
+          myQueueRef.remove().catch(() => {}),
+          myAssignRef.remove().catch(() => {})
+        ]);
         enterOnlineRoomSelection(roomId);
       };
 
+      // Listener principal sobre asignación directa matchmakingAssignments/<myUid>
+      listenRoom(myAssignRef, 'value', snap => {
+        const assign = snap.val();
+        if (assign && (assign.matchId || assign.roomId)) {
+          handleRoomFound(assign.matchId || assign.roomId);
+        }
+      });
+
+      // Listener de respaldo sobre roomId en matchmaking_queue/<myUid>
       listenRoom(myQueueRef.child('roomId'), 'value', snap => {
         const rid = snap.val();
         if (rid) handleRoomFound(rid);
@@ -3849,24 +3881,34 @@
         try {
           const snap = await db.ref('matchmaking_queue').once('value');
           const all = snap.val() || {};
-          const candidates = Object.values(all).filter(e => e && e.uid && e.uid !== myUid && !e.roomId);
+          const nowTs = Date.now();
+          const candidates = Object.values(all).filter(e =>
+            e && e.uid && e.uid !== myUid && !e.roomId && !e.matchedBy &&
+            (!e.joinedAt || nowTs - e.joinedAt < 180000)
+          );
           if (!candidates.length) return;
           candidates.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
           const opp = candidates[0];
           // Solo el jugador con UID menor crea la sala para evitar colisiones
           if (myUid > opp.uid) return;
 
+          // 1. Reservar al rival sin disparar todavía su listener de roomId
+          const lockTx = await db.ref(`matchmaking_queue/${opp.uid}/matchedBy`).transaction(cur => cur ? undefined : myUid);
+          if (!lockTx.committed) return;
+
           const stage = pickRandomStage();
           const roomRef = db.ref('rooms').push();
           const roomId = roomRef.key;
-          const oppTx = await db.ref(`matchmaking_queue/${opp.uid}/roomId`).transaction(cur => cur ? undefined : roomId);
-          if (!oppTx.committed) return;
 
           const roomPayload = {
             mode: 'rank',
             stageId: stage.id,
+            matchId: roomId,
+            player1: myUid,
+            player2: opp.uid,
             status: 'selecting',
-            createdAt: Date.now(),
+            createdAt: nowTs,
+            entered: { p1: false, p2: false },
             players: {
               p1: { uid: myUid, username: state.user.username, shortId: state.user.shortId, rank: state.user.rank || 0, upgrades: state.user.upgrades || {} },
               p2: { uid: opp.uid, username: opp.username, shortId: opp.shortId, rank: opp.rank || 0, upgrades: opp.upgrades || {} }
@@ -3881,21 +3923,40 @@
             },
             round: { number: 1, timer: ROUND_TIME_SEC, p1Wins: 0, p2Wins: 0, phase: 'intro', extra: false }
           };
-          await roomRef.set(roomPayload);
-          await myQueueRef.update({ roomId, matchedWith: opp.uid });
+
+          // 2. Crear la sala completa PRIMERO antes de notificar a ambos jugadores
+          try {
+            await roomRef.set(roomPayload);
+          } catch (roomErr) {
+            await db.ref(`matchmaking_queue/${opp.uid}/matchedBy`).remove().catch(() => {});
+            return;
+          }
+
+          // 3. Escribir la asignación directa para ambos jugadores antes de borrarlos de la cola
+          await Promise.all([
+            db.ref(`matchmakingAssignments/${opp.uid}`).set({ matchId: roomId, roomId, createdAt: nowTs }),
+            db.ref(`matchmakingAssignments/${myUid}`).set({ matchId: roomId, roomId, createdAt: nowTs }),
+            db.ref(`matchmaking_queue/${opp.uid}`).update({ roomId, matchId: roomId, matchedWith: myUid }).catch(() => {}),
+            myQueueRef.update({ roomId, matchId: roomId, matchedWith: opp.uid }).catch(() => {})
+          ]);
+
           await handleRoomFound(roomId);
         } catch (err) {}
       };
 
-      state.matchmakingPoll = setInterval(tryMatch, 1300);
+      state.matchmakingPoll = setInterval(tryMatch, 1200);
       tryMatch();
     }
 
     async function cancelMatchmaking() {
       clearMatchmakingTimers();
+      clearRoomJoinTimeout();
       detachRoomListeners();
       if (db && state.user && !state.isLocalMode) {
-        await db.ref(`matchmaking_queue/${state.user.uid}`).remove().catch(() => {});
+        await Promise.all([
+          db.ref(`matchmaking_queue/${state.user.uid}`).remove().catch(() => {}),
+          db.ref(`matchmakingAssignments/${state.user.uid}`).remove().catch(() => {})
+        ]);
       }
       hideLoadingOverlay();
       showToast('Búsqueda cancelada.', '');
@@ -4120,13 +4181,30 @@
 
     async function enterOnlineRoomSelection(roomId) {
       if (!db || !state.user) return;
+      clearRoomJoinTimeout();
+      clearAutoReturnTimers();
       detachRoomListeners();
-      const snap = await db.ref(`rooms/${roomId}`).once('value');
-      const room = snap.val();
+
+      // Reintento breve en caso de replicación en Firebase
+      let room = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const snap = await db.ref(`rooms/${roomId}`).once('value');
+        room = snap.val();
+        if (room) break;
+        await new Promise(r => setTimeout(r, 250));
+      }
+
       if (!room) {
         hideLoadingOverlay();
         clearActiveRoomTracking(roomId);
         showToast('La sala no existe o fue cerrada.', 'err');
+        showScreen('lobby');
+        return;
+      }
+      if (room.status === 'cancelled') {
+        hideLoadingOverlay();
+        clearActiveRoomTracking(roomId);
+        showToast('La sala fue cancelada porque el rival no entró a tiempo.', 'err');
         showScreen('lobby');
         return;
       }
@@ -4139,6 +4217,7 @@
       state.showingClosedRoomId = null;
       state.roomData = room;
       state.activeRole = room.players.p1.uid === state.user.uid ? 'p1' : 'p2';
+      const oppRole = state.activeRole === 'p1' ? 'p2' : 'p1';
       state.selectMode = room.mode;
       state.p1CharId = (room.select && room.select.p1 && room.select.p1.charId) || 'kelv';
       state.p2CharId = (room.select && room.select.p2 && room.select.p2.charId) || 'tusu';
@@ -4147,18 +4226,71 @@
       state.currentStage = getStageDef(room.stageId);
       setActiveRoomTracking(roomId);
 
-      // Presence onDisconnect en sala
+      // Registrar ingreso confirmado del jugador y presencia onDisconnect
       const presRef = db.ref(`rooms/${roomId}/presence/${state.activeRole}`);
       presRef.onDisconnect().set({ connected: false, disconnectedAt: firebase.database.ServerValue.TIMESTAMP });
       presRef.set({ connected: true, disconnectedAt: null });
+      db.ref(`rooms/${roomId}/entered/${state.activeRole}`).set(true).catch(() => {});
 
       hideLoadingOverlay();
       openSelectScreen(room.mode === 'rank' ? 'Rank (Online)' : 'Amistoso (Online)', 'Ambos jugadores eligen simultáneamente');
 
-      // Vigilar si la sala se cierra durante la selección (ej. desconexión)
+      // Timeout de seguridad de 10s en Rank: si el rival no entra a la sala, cancelar limpiamente
+      if (room.mode === 'rank') {
+        const oppEnteredAlready = Boolean(room.entered && room.entered[oppRole]);
+        if (!oppEnteredAlready) {
+          state.roomJoinTimeout = setTimeout(async () => {
+            state.roomJoinTimeout = null;
+            if (state.screen !== 'select' || state.activeRoomId !== roomId) return;
+            try {
+              const eSnap = await db.ref(`rooms/${roomId}/entered/${oppRole}`).once('value');
+              if (eSnap.val() === true) return;
+              await db.ref(`rooms/${roomId}`).transaction(cur => {
+                if (!cur || cur.status === 'finished' || cur.status === 'ended' || cur.status === 'cancelled') return;
+                if (cur.entered && cur.entered[oppRole] === true) return;
+                cur.status = 'cancelled';
+                cur.endReason = 'join_timeout';
+                cur.cancelledAt = Date.now();
+                return cur;
+              });
+            } catch (e) {}
+            if (state.selectTimerInterval) { clearInterval(state.selectTimerInterval); state.selectTimerInterval = null; }
+            if (previewRafId) { cancelAnimationFrame(previewRafId); previewRafId = null; }
+            detachRoomListeners();
+            clearActiveRoomTracking(roomId);
+            state.activeRoomId = null;
+            document.getElementById('confirmCharBtn').disabled = false;
+            document.getElementById('confirmCharBtn').textContent = 'Confirmar luchador';
+            showToast('El rival no entró a la sala en 10s. Volviendo al Lobby.', 'err', 4500);
+            showScreen('lobby');
+          }, 10000);
+
+          listenRoom(db.ref(`rooms/${roomId}/entered/${oppRole}`), 'value', eSnap => {
+            if (eSnap.val() === true) {
+              clearRoomJoinTimeout();
+            }
+          });
+        }
+      }
+
+      // Vigilar si la sala se cierra o cancela durante la selección
       listenRoom(db.ref(`rooms/${roomId}/status`), 'value', stSnap => {
         const st = stSnap.val();
+        if (st === 'cancelled') {
+          clearRoomJoinTimeout();
+          if (state.selectTimerInterval) { clearInterval(state.selectTimerInterval); state.selectTimerInterval = null; }
+          if (previewRafId) { cancelAnimationFrame(previewRafId); previewRafId = null; }
+          detachRoomListeners();
+          clearActiveRoomTracking(roomId);
+          state.activeRoomId = null;
+          document.getElementById('confirmCharBtn').disabled = false;
+          document.getElementById('confirmCharBtn').textContent = 'Confirmar luchador';
+          showToast('La sala fue cancelada porque el rival no entró a tiempo.', 'err', 4500);
+          showScreen('lobby');
+          return;
+        }
         if (st === 'finished' || st === 'ended') {
+          clearRoomJoinTimeout();
           db.ref(`rooms/${roomId}`).once('value').then(rSnap => {
             const r = rSnap.val();
             if (r && state.showingClosedRoomId !== roomId) {
@@ -4367,6 +4499,8 @@
     }
 
     function cancelSelection() {
+      clearRoomJoinTimeout();
+      clearAutoReturnTimers();
       if (state.selectTimerInterval) { clearInterval(state.selectTimerInterval); state.selectTimerInterval = null; }
       if (previewRafId) { cancelAnimationFrame(previewRafId); previewRafId = null; }
       const rid = state.activeRoomId;
@@ -4421,6 +4555,7 @@
     }
 
     function launchBattleFromSelection() {
+      clearRoomJoinTimeout();
       if (state.selectTimerInterval) { clearInterval(state.selectTimerInterval); state.selectTimerInterval = null; }
       if (previewRafId) { cancelAnimationFrame(previewRafId); previewRafId = null; }
       document.getElementById('confirmCharBtn').disabled = false;
@@ -5250,7 +5385,7 @@
       }
       if (fight.p1Wins >= fight.roundWinsNeeded || fight.p2Wins >= fight.roundWinsNeeded) {
         const matchWinner = fight.p1Wins >= fight.roundWinsNeeded ? 'p1' : 'p2';
-        concludeMatch(matchWinner, 'ko');
+        concludeMatch(matchWinner, 'ko_or_rounds');
       } else {
         fight.roundNum += 1;
         beginRound(false);
@@ -5261,6 +5396,7 @@
       if (fight.matchFinishedHandled) return;
       fight.matchFinishedHandled = true;
       fight.phase = 'matchEnd';
+      const normalizedReason = reason === 'disconnect' ? 'disconnect' : 'ko_or_rounds';
       if (fight.roundFallbackTimer) { clearTimeout(fight.roundFallbackTimer); fight.roundFallbackTimer = null; }
       fight.waitingRoundResult = false;
       if (fight.disconnectTimer) { clearInterval(fight.disconnectTimer); fight.disconnectTimer = null; }
@@ -5269,50 +5405,69 @@
       // Cierre autoritativo en Firebase para Rank y Amistoso
       if (fight.online && db && fight.roomId) {
         const roomId = fight.roomId;
+        const localRoomData = state.roomData || {};
         state.showingClosedRoomId = roomId;
-        const candidateWinnerUid = (state.roomData && state.roomData.players && state.roomData.players[winnerRole])
-          ? state.roomData.players[winnerRole].uid
-          : null;
+        // Detener inmediatamente el bucle, controles y listeners de la partida
+        stopFightEngine();
+
+        const loserRole = winnerRole === 'p1' ? 'p2' : 'p1';
+        const candidateWinnerUid = (localRoomData.players && localRoomData.players[winnerRole] && localRoomData.players[winnerRole].uid)
+          || (winnerRole === 'p1' ? localRoomData.player1 : localRoomData.player2)
+          || null;
+        const candidateLoserUid = (localRoomData.players && localRoomData.players[loserRole] && localRoomData.players[loserRole].uid)
+          || (loserRole === 'p1' ? localRoomData.player1 : localRoomData.player2)
+          || null;
+
         let finalRoom = null;
+        let committed = false;
         try {
           const tx = await db.ref(`rooms/${roomId}`).transaction(cur => {
             if (!cur) return cur;
             if (cur.status === 'finished' || cur.status === 'ended') {
               return; // Respetar el cierre oficial existente
             }
-            const officialWinnerUid = (cur.players && cur.players[winnerRole] && cur.players[winnerRole].uid) || candidateWinnerUid;
+            const officialWinnerUid = (cur.players && cur.players[winnerRole] && cur.players[winnerRole].uid)
+              || (winnerRole === 'p1' ? cur.player1 : cur.player2)
+              || candidateWinnerUid;
+            const officialLoserUid = (cur.players && cur.players[loserRole] && cur.players[loserRole].uid)
+              || (loserRole === 'p1' ? cur.player1 : cur.player2)
+              || candidateLoserUid;
             cur.status = 'finished';
             cur.winner = officialWinnerUid;
+            cur.loser = officialLoserUid;
             cur.winnerUid = officialWinnerUid;
             cur.winnerRole = winnerRole;
-            cur.endReason = reason;
+            cur.endReason = normalizedReason;
             cur.finishedAt = Date.now();
             cur.endedAt = cur.finishedAt;
             return cur;
           });
+          committed = tx.committed;
           finalRoom = tx.snapshot.val();
         } catch (e) {}
-        if (!finalRoom) {
-          finalRoom = Object.assign({}, state.roomData || {}, {
-            mode: fight.mode,
+
+        // Respaldo garantizado si la transacción no dejó status: "finished"
+        if (!finalRoom || (finalRoom.status !== 'finished' && finalRoom.status !== 'ended')) {
+          const patch = {
             status: 'finished',
             winner: candidateWinnerUid,
+            loser: candidateLoserUid,
             winnerUid: candidateWinnerUid,
             winnerRole,
-            endReason: reason
-          });
+            endReason: normalizedReason,
+            finishedAt: Date.now(),
+            endedAt: Date.now()
+          };
+          await db.ref(`rooms/${roomId}`).update(patch).catch(() => {});
+          finalRoom = Object.assign({}, localRoomData, patch, { mode: fight.mode });
+        } else if (!committed) {
+          finalRoom = Object.assign({}, localRoomData, finalRoom);
         }
-        const didIWin = Boolean(state.user && (finalRoom.winner === state.user.uid || finalRoom.winnerUid === state.user.uid));
-        const officialWinnerRole = finalRoom.winnerRole || (didIWin ? fight.myRole : (fight.myRole === 'p1' ? 'p2' : 'p1'));
-        const winName = officialWinnerRole === 'p1' ? fight.p1.name : fight.p2.name;
-        const bannerSub = finalRoom.endReason === 'disconnect'
-          ? (didIWin ? 'Victoria por desconexión del rival' : 'Se agotó el tiempo de reconexión')
-          : `${winName} gana el combate`;
-        showBanner(
-          (!didIWin && finalRoom.endReason === 'disconnect') ? 'DERROTA POR DESCONEXIÓN' : (didIWin ? '¡VICTORIA!' : 'DERROTA'),
-          bannerSub
-        );
-        await presentClosedRoomResult(finalRoom, roomId, { delayMs: 1400, winNameFallback: winName });
+
+        const winName = (finalRoom.winnerRole || winnerRole) === 'p1'
+          ? (fight.p1 ? fight.p1.name : 'Jugador 1')
+          : (fight.p2 ? fight.p2.name : 'Jugador 2');
+        await presentClosedRoomResult(finalRoom, roomId, { delayMs: 0, winNameFallback: winName });
         return;
       }
 
@@ -5359,7 +5514,7 @@
              <div style="font-size:15px;color:var(--text);font-weight:600;margin-bottom:6px;">${escapeHtml(winName)} ganó el combate</div>
              ${summaryLines.map(l => `<div>${escapeHtml(l)}</div>`).join('')}
            </div>`,
-          `<button class="btn-primary" type="button" onclick="closeModal(); showScreen('lobby');">Volver al Lobby</button>`
+          `<button class="btn-primary" type="button" style="width:100%;padding:14px 18px;font-size:15px;font-weight:700;" onclick="closeModal(); showScreen('lobby');">Volver al Lobby</button>`
         );
       }, 1500);
     }
@@ -5368,6 +5523,7 @@
       if (!room || !roomId || !state.user) return;
       if (state.showingClosedRoomId === roomId) return;
       state.showingClosedRoomId = roomId;
+      clearRoomJoinTimeout();
       if (state.selectTimerInterval) { clearInterval(state.selectTimerInterval); state.selectTimerInterval = null; }
       if (previewRafId) { cancelAnimationFrame(previewRafId); previewRafId = null; }
       hideLoadingOverlay();
@@ -5377,7 +5533,10 @@
 
     async function presentClosedRoomResult(room, roomId, opts = {}) {
       if (!room || !state.user) return;
-      const delayMs = typeof opts.delayMs === 'number' ? opts.delayMs : 0;
+      clearRoomJoinTimeout();
+      clearAutoReturnTimers();
+      if (fight.active) stopFightEngine();
+
       const myUid = state.user.uid;
       const winnerUid = room.winner || room.winnerUid || null;
       const p1 = room.players && room.players.p1;
@@ -5392,53 +5551,82 @@
         : (opts.winNameFallback || (didIWin ? state.user.username : 'Rival'));
       const mode = room.mode || 'rank';
 
-      const settlement = await applyMatchSettlementOnce(roomId, mode, didIWin, opp);
-      const summaryLines = [];
-      if (mode === 'rank') {
-        if (settlement.alreadySettled) {
-          summaryLines.push(didIWin ? 'Victoria ya registrada en tu perfil.' : 'Derrota ya registrada en tu perfil.');
-        } else if (didIWin) {
-          summaryLines.push('+1 punto de rango');
-          summaryLines.push(`+${RANK_WIN_BP} puntos de batalla`);
-          summaryLines.push(`+${settlement.coinReward} monedas de lucha`);
-        } else {
-          summaryLines.push('-1 punto de rango');
-        }
-      } else {
-        summaryLines.push('Combate amistoso finalizado (no afecta rango)');
-      }
-
-      const title = isDisconnectLoss ? 'DERROTA POR DESCONEXIÓN' : (didIWin ? '¡Victoria!' : 'Derrota');
+      const title = isDisconnectLoss ? 'DERROTA POR DESCONEXIÓN' : (didIWin ? 'VICTORIA' : 'DERROTA');
       const subtitle = isDisconnectLoss
         ? 'Se agotó el tiempo de espera (5s) tras tu desconexión.'
         : (isDisconnectWin ? 'Victoria por desconexión del rival.' : `${winName} ganó el combate`);
 
-      const showResultModal = () => {
-        if (fight.active) stopFightEngine();
+      let countdownSec = 4;
+      const renderModal = (lines) => {
         openModal(
           title,
           `<div style="color:var(--muted);line-height:1.55;">
-             <div style="font-size:15px;color:var(--text);font-weight:600;margin-bottom:6px;">${escapeHtml(subtitle)}</div>
-             ${summaryLines.map(l => `<div>${escapeHtml(l)}</div>`).join('')}
+             <div style="font-size:16px;color:var(--text);font-weight:700;margin-bottom:8px;">${escapeHtml(subtitle)}</div>
+             <div id="matchResultLines">${lines.map(l => `<div>${escapeHtml(l)}</div>`).join('')}</div>
+             <div id="autoReturnCountdown" style="margin-top:12px;font-size:12px;color:var(--dim);">Volviendo al Lobby automáticamente en ${countdownSec}s...</div>
            </div>`,
-          `<button class="btn-primary" type="button" onclick="acknowledgeClosedRoom('${roomId}')">Volver al Lobby</button>`
+          `<button class="btn-primary" type="button" style="width:100%;padding:14px 18px;font-size:15px;font-weight:700;" onclick="acknowledgeClosedRoom('${roomId}')">Volver al Lobby</button>`
         );
       };
 
-      if (delayMs > 0) {
-        setTimeout(() => {
-          if (state.showingClosedRoomId !== roomId) return;
-          showResultModal();
-        }, delayMs);
-      } else {
-        showResultModal();
+      // Mostrar resultado final inmediatamente sin esperar a que termine la red
+      renderModal(mode === 'rank' ? ['Guardando resultado oficial...'] : ['Combate amistoso finalizado (no afecta rango)']);
+
+      // Temporizador automático de 4 segundos que limpia la sala y redirige al Lobby
+      state.autoReturnInterval = setInterval(() => {
+        countdownSec -= 1;
+        const el = document.getElementById('autoReturnCountdown');
+        if (countdownSec <= 0) {
+          clearAutoReturnTimers();
+          acknowledgeClosedRoom(roomId);
+        } else if (el) {
+          el.textContent = `Volviendo al Lobby automáticamente en ${countdownSec}s...`;
+        }
+      }, 1000);
+      state.autoReturnTimer = setTimeout(() => {
+        clearAutoReturnTimers();
+        acknowledgeClosedRoom(roomId);
+      }, 4200);
+
+      // Aplicar recompensas/puntos una sola vez por matchId
+      const settlement = await Promise.race([
+        applyMatchSettlementOnce(roomId, mode, didIWin, opp),
+        new Promise(res => setTimeout(() => res({ alreadySettled: false, coinReward: 0, timedOut: true }), 3200))
+      ]);
+
+      const linesEl = document.getElementById('matchResultLines');
+      if (linesEl && state.showingClosedRoomId === roomId) {
+        const summaryLines = [];
+        if (mode === 'rank') {
+          if (settlement.alreadySettled) {
+            summaryLines.push(didIWin ? 'Victoria ya registrada en tu perfil.' : 'Derrota ya registrada en tu perfil.');
+          } else if (settlement.timedOut) {
+            summaryLines.push('Sincronizando puntos y recompensas...');
+          } else if (didIWin) {
+            summaryLines.push('+1 punto de rango');
+            summaryLines.push(`+${RANK_WIN_BP} puntos de batalla`);
+            summaryLines.push(`+${settlement.coinReward} monedas de lucha`);
+          } else {
+            summaryLines.push('-1 punto de rango');
+          }
+        } else {
+          summaryLines.push('Combate amistoso finalizado (no afecta rango)');
+        }
+        linesEl.innerHTML = summaryLines.map(l => `<div>${escapeHtml(l)}</div>`).join('');
       }
     }
 
     function acknowledgeClosedRoom(roomId) {
+      clearAutoReturnTimers();
+      clearRoomJoinTimeout();
       closeModal();
+      stopFightEngine();
       clearActiveRoomTracking(roomId);
+      if (db && state.user && !state.isLocalMode) {
+        db.ref(`matchmakingAssignments/${state.user.uid}`).remove().catch(() => {});
+      }
       state.activeRoomId = null;
+      state.roomData = null;
       state.showingClosedRoomId = null;
       document.getElementById('confirmCharBtn').disabled = false;
       document.getElementById('confirmCharBtn').textContent = 'Confirmar luchador';
@@ -5615,14 +5803,16 @@
         myPresRef.set({ connected: true, disconnectedAt: null });
       }).catch(() => {});
 
-      // Vigilar cierre definitivo de la sala (bloquea reconexión inmediata tras derrota por desconexión)
+      // Vigilar cierre definitivo de la sala (detiene inmediatamente el bucle y controles)
       listenRoom(roomRef.child('status'), 'value', snap => {
         const st = snap.val();
         if (st !== 'finished' && st !== 'ended') return;
         if (fight.matchFinishedHandled || state.showingClosedRoomId === roomId) return;
+        fight.matchFinishedHandled = true;
+        stopFightEngine();
         roomRef.once('value').then(fullSnap => {
           const r = fullSnap.val();
-          if (r && !fight.matchFinishedHandled && state.showingClosedRoomId !== roomId) {
+          if (r && state.showingClosedRoomId !== roomId) {
             handleClosedOnlineRoom(r, roomId);
           }
         }).catch(() => {});
