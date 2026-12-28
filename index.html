@@ -1260,7 +1260,7 @@
     <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M12 18h.01"/></svg>
     <div style="font-family:var(--font-display);font-size:28px;font-weight:800;">Gira tu pantalla en horizontal</div>
     <p style="color:var(--muted);font-size:14px;max-width:280px;">Lucha Dojo está diseñado para jugarse en modo horizontal como Tekken y Bloody Roar 2.</p>
-    <button class="btn-secondary" onclick="document.getElementById('rotateHint').classList.remove('active-hint')">Continuar así</button>
+    <button class="btn-secondary" type="button" data-action="dismissRotateHint">Continuar así</button>
   </div>
 
   <!-- TOAST STACK -->
@@ -1286,10 +1286,10 @@
 
       <div class="auth-card">
         <div class="auth-tabs">
-          <button id="tabLogin" class="auth-tab active" type="button" onclick="setAuthTab('login')">Iniciar sesión</button>
-          <button id="tabRegister" class="auth-tab" type="button" onclick="setAuthTab('register')">Registrarse</button>
+          <button id="tabLogin" class="auth-tab active" type="button" data-action="setAuthTab" data-a1="login">Iniciar sesión</button>
+          <button id="tabRegister" class="auth-tab" type="button" data-action="setAuthTab" data-a1="register">Registrarse</button>
         </div>
-        <form id="authForm" class="auth-form" onsubmit="handleAuthSubmit(event)">
+        <form id="authForm" class="auth-form" data-submit="handleAuthSubmit">
           <div id="usernameFieldWrap" class="hidden">
             <input id="authUsername" class="field-input" type="text" maxlength="18" placeholder="Nombre de usuario (ej. DragonRojo)" autocomplete="username" />
           </div>
@@ -1299,7 +1299,7 @@
           <button id="authSubmitBtn" class="btn-primary" type="submit">Entrar al Dojo</button>
         </form>
         <div class="auth-divider">o</div>
-        <button class="btn-secondary" style="width:100%;" type="button" onclick="enterLocalMode()">Jugar local (CPU / Supervivencia)</button>
+        <button class="btn-secondary" style="width:100%;" type="button" data-action="enterLocalMode">Jugar local (CPU / Supervivencia)</button>
       </div>
     </div>
   </section>
@@ -1334,10 +1334,10 @@
       </div>
 
       <div class="topbar-actions">
-        <button id="btnTransferOpen" class="btn-diamond" type="button" onclick="openTransferModal()">Transferir</button>
-        <button id="btnFullscreenLobby" class="btn-icon" type="button" title="Pantalla completa" onclick="toggleFullscreen()"></button>
-        <button id="btnMuteLobby" class="btn-icon" type="button" title="Silenciar / Activar sonido" onclick="toggleMute()"></button>
-        <button class="btn-icon" type="button" title="Cerrar sesión" onclick="handleSignOut()">
+        <button id="btnTransferOpen" class="btn-diamond" type="button" data-action="openTransferModal">Transferir</button>
+        <button id="btnFullscreenLobby" class="btn-icon" type="button" title="Pantalla completa" data-action="toggleFullscreen"></button>
+        <button id="btnMuteLobby" class="btn-icon" type="button" title="Silenciar / Activar sonido" data-action="toggleMute"></button>
+        <button class="btn-icon" type="button" title="Cerrar sesión" data-action="handleSignOut">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
         </button>
       </div>
@@ -1369,7 +1369,7 @@
         </div>
 
         <div class="modes-grid">
-          <button class="mode-card primary-mode" type="button" onclick="startRankMatchmaking()">
+          <button class="mode-card primary-mode" type="button" data-action="startRankMatchmaking">
             <div>
               <div class="mode-card-title">Rank (Online)</div>
               <div class="mode-card-desc">Emparejamiento competitivo al mejor de 3 rounds.</div>
@@ -1377,7 +1377,7 @@
             <div class="mode-card-reward">Victoria: <strong>+1 rango · +100 PB · +20/25 monedas</strong></div>
           </button>
 
-          <button class="mode-card" type="button" onclick="startSurvivalMode()">
+          <button class="mode-card" type="button" data-action="startSurvivalMode">
             <div>
               <div class="mode-card-title">Supervivencia</div>
               <div class="mode-card-desc">1 round por combate con dificultad progresiva contra la IA.</div>
@@ -1385,7 +1385,7 @@
             <div class="mode-card-reward">Por victoria: <strong>+3 Diamantes</strong></div>
           </button>
 
-          <button class="mode-card" type="button" onclick="startPracticeSelect()">
+          <button class="mode-card" type="button" data-action="startPracticeSelect">
             <div>
               <div class="mode-card-title">Pruebas / CPU</div>
               <div class="mode-card-desc">Elige tu luchador y el de la CPU sin afectar tu rango.</div>
@@ -1393,7 +1393,7 @@
             <div class="mode-card-reward">Modo local · Mejor de 3 rounds</div>
           </button>
 
-          <button class="mode-card" type="button" onclick="focusPanel('friends')">
+          <button class="mode-card" type="button" data-action="focusPanel" data-a1="friends">
             <div>
               <div class="mode-card-title">Amistoso (Online)</div>
               <div class="mode-card-desc">Invita directamente a un amigo agregado a una sala privada.</div>
@@ -1412,7 +1412,7 @@
       <aside class="panels-dock">
         <!-- 1. Perfil -->
         <div id="panel-profile" class="panel-box">
-          <button class="panel-header" type="button" onclick="togglePanel('profile')">
+          <button class="panel-header" type="button" data-action="togglePanel" data-a1="profile">
             <span class="panel-header-left">Perfil</span>
             <span id="chev-profile" class="panel-count">Minimizar</span>
           </button>
@@ -1421,7 +1421,7 @@
 
         <!-- 2. Mejoras -->
         <div id="panel-upgrades" class="panel-box minimized">
-          <button class="panel-header" type="button" onclick="togglePanel('upgrades')">
+          <button class="panel-header" type="button" data-action="togglePanel" data-a1="upgrades">
             <span class="panel-header-left">Mejoras de estadísticas</span>
             <span id="chev-upgrades" class="panel-count">Abrir</span>
           </button>
@@ -1430,7 +1430,7 @@
 
         <!-- 3. Top 100 Global -->
         <div id="panel-leaderboard" class="panel-box minimized">
-          <button class="panel-header" type="button" onclick="togglePanel('leaderboard')">
+          <button class="panel-header" type="button" data-action="togglePanel" data-a1="leaderboard">
             <span class="panel-header-left">Top 100 Global</span>
             <span id="chev-leaderboard" class="panel-count">Abrir</span>
           </button>
@@ -1439,7 +1439,7 @@
 
         <!-- 4. Amigos -->
         <div id="panel-friends" class="panel-box minimized">
-          <button class="panel-header" type="button" onclick="togglePanel('friends')">
+          <button class="panel-header" type="button" data-action="togglePanel" data-a1="friends">
             <span class="panel-header-left">Amigos <span id="friendsCountLbl" class="panel-count tabular">(0/10)</span></span>
             <span id="chev-friends" class="panel-count">Abrir</span>
           </button>
@@ -1448,7 +1448,7 @@
 
         <!-- 5. Historial -->
         <div id="panel-history" class="panel-box minimized">
-          <button class="panel-header" type="button" onclick="togglePanel('history')">
+          <button class="panel-header" type="button" data-action="togglePanel" data-a1="history">
             <span class="panel-header-left">Historial (últimos 5)</span>
             <span id="chev-history" class="panel-count">Abrir</span>
           </button>
@@ -1466,7 +1466,7 @@
         <div id="selectModeSub" style="font-size:13px;color:var(--muted);">Elige tu personaje antes de que el tiempo termine</div>
       </div>
       <div id="selectTimer" class="select-timer tabular">20</div>
-      <button id="selectCancelBtn" class="btn-secondary" type="button" onclick="cancelSelection()">Volver</button>
+      <button id="selectCancelBtn" class="btn-secondary" type="button" data-action="cancelSelection">Volver</button>
     </div>
 
     <div class="select-arena">
@@ -1501,11 +1501,11 @@
 
     <div class="select-footer">
       <div id="practiceToggleWrap" class="hidden" style="display:flex;gap:6px;margin-right:8px;">
-        <button id="pickSlotP1" class="btn-secondary" type="button" onclick="setPracticePickSlot('p1')">Elegir J1</button>
-        <button id="pickSlotP2" class="btn-secondary" type="button" onclick="setPracticePickSlot('p2')">Elegir CPU</button>
+        <button id="pickSlotP1" class="btn-secondary" type="button" data-action="setPracticePickSlot" data-a1="p1">Elegir J1</button>
+        <button id="pickSlotP2" class="btn-secondary" type="button" data-action="setPracticePickSlot" data-a1="p2">Elegir CPU</button>
       </div>
-      <button id="unlockCharBtn" class="btn-diamond hidden" type="button" onclick="unlockSelectedChar()">Desbloquear</button>
-      <button id="confirmCharBtn" class="btn-primary" type="button" onclick="confirmCharacterSelection()">Confirmar luchador</button>
+      <button id="unlockCharBtn" class="btn-diamond hidden" type="button" data-action="unlockSelectedChar">Desbloquear</button>
+      <button id="confirmCharBtn" class="btn-primary" type="button" data-action="confirmCharacterSelection">Confirmar luchador</button>
     </div>
   </section>
 
@@ -1538,12 +1538,12 @@
             <div id="hudRoundLbl" class="hud-timer-round">R1</div>
           </div>
           <div class="hud-top-tools">
-            <button id="btnFullscreenFight" class="hud-mini-btn" type="button" title="Pantalla completa" onclick="toggleFullscreen()"></button>
-            <button id="btnToggleTouch" class="hud-mini-btn" type="button" title="Mostrar / Ocultar controles táctiles" onclick="toggleTouchOverlay()">
+            <button id="btnFullscreenFight" class="hud-mini-btn" type="button" title="Pantalla completa" data-action="toggleFullscreen"></button>
+            <button id="btnToggleTouch" class="hud-mini-btn" type="button" title="Mostrar / Ocultar controles táctiles" data-action="toggleTouchOverlay">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>
             </button>
-            <button id="btnMuteFight" class="hud-mini-btn" type="button" title="Silenciar / Activar sonido" onclick="toggleMute()"></button>
-            <button class="hud-mini-btn exit-btn" type="button" title="Salir al lobby" onclick="confirmLeaveFight()">
+            <button id="btnMuteFight" class="hud-mini-btn" type="button" title="Silenciar / Activar sonido" data-action="toggleMute"></button>
+            <button class="hud-mini-btn exit-btn" type="button" title="Salir al lobby" data-action="confirmLeaveFight">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
             </button>
           </div>
@@ -1620,7 +1620,7 @@
     <div class="modal-card">
       <div class="modal-head">
         <div id="modalTitle" class="modal-title"></div>
-        <button class="btn-icon" type="button" onclick="closeModal()">
+        <button class="btn-icon" type="button" data-action="closeModal">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
       </div>
@@ -1633,10 +1633,18 @@
   (() => {
     'use strict';
 
+    function deepFreeze(obj) {
+      if (obj && typeof obj === 'object' && !Object.isFrozen(obj)) {
+        Object.freeze(obj);
+        Object.getOwnPropertyNames(obj).forEach(k => deepFreeze(obj[k]));
+      }
+      return obj;
+    }
+
     /* =====================================================================
        1. REGISTROS MODULARES (agrega nuevos luchadores, escenarios o pantallas)
        ===================================================================== */
-    const CHARACTERS_REGISTRY = [
+    const CHARACTERS_REGISTRY = deepFreeze([
       {
         id: 'kelv',
         name: 'Kelv',
@@ -1975,9 +1983,9 @@
         altColor: '#f43f5e',
         styleKind: 'boxing'
       }
-    ];
+    ]);
 
-    const STAGES_REGISTRY = [
+    const STAGES_REGISTRY = deepFreeze([
       {
         id: 'dojo_1',
         name: 'Dojo 1',
@@ -2042,22 +2050,22 @@
         musicUrl: '',
         fallbackGradient: ['#211214', '#3f1c22', '#0d0708']
       }
-    ];
+    ]);
 
-    const LOADING_SCREENS_REGISTRY = [
+    const LOADING_SCREENS_REGISTRY = deepFreeze([
       {
         id: 'dojo_1_loading',
         name: 'Dojo 1',
         imageUrl: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1797902923/Dojo_1.jpg',
         fallbackGradient: ['#0c0a0e', '#20151a', '#070609']
       }
-    ];
+    ]);
     const ACTIVE_LOADING_SCREEN_ID = 'dojo_1_loading';
 
     /* =====================================================================
        2. CONFIGURACIÓN EXACTA DE FIREBASE (REALTIME DATABASE + AUTH)
        ===================================================================== */
-    const firebaseConfig = {
+    const firebaseConfig = deepFreeze({
       apiKey: "AIzaSyBb7dZPleHot4k6b4qxWlMsiHUNrh3ZyEc",
       authDomain: "gen-lang-client-0278328276.firebaseapp.com",
       databaseURL: "https://gen-lang-client-0278328276-default-rtdb.firebaseio.com",
@@ -2065,7 +2073,7 @@
       storageBucket: "gen-lang-client-0278328276.firebasestorage.app",
       messagingSenderId: "112721902993",
       appId: "1:112721902993:web:1fd026061a7aac0921ee30"
-    };
+    });
 
     let fbApp = null;
     let auth = null;
@@ -2085,12 +2093,12 @@
     /* =====================================================================
        3. CONSTANTES DE JUEGO, RANGOS, MEJORAS Y 14 ANIMACIONES FIJAS
        ===================================================================== */
-    const RANKS = [
+    const RANKS = deepFreeze([
       { id: 0, name: 'Novato', color: '#9ca3af', coinReward: 20 },
       { id: 1, name: 'Maestro', color: '#38bdf8', coinReward: 20 },
       { id: 2, name: 'Gran Maestro', color: '#f59e0b', coinReward: 25 },
       { id: 3, name: 'Glorioso', color: '#f43f5e', coinReward: 25 }
-    ];
+    ]);
     const RANK_POINTS_TO_PROMOTE = 25;
     const LEADERBOARD_MIN_BP = 5000;
     const MAX_FRIENDS = 10;
@@ -2104,14 +2112,15 @@
     const RANK_WIN_BP = 100;
     const SPECIAL_PER_HIT = 20; // Exactamente 5 golpes = 100%
 
-    const UPGRADE_DEFS = [
+    const ALLOWED_UPGRADE_KEYS = deepFreeze(['hp', 'dmg', 'res', 'blk']);
+    const UPGRADE_DEFS = deepFreeze([
       { key: 'hp',  label: 'Vida', base: 150, step: 15, unit: ' HP', desc: 'Aumenta la vida máxima por round' },
       { key: 'dmg', label: 'Daño', base: 8,   step: 3,  unit: '',    desc: 'Básico (+3/niv) · Especial = triple del básico' },
       { key: 'res', label: 'Resistencia', base: 0, step: 2, unit: '%', desc: 'Mitigación pasiva sin cubrirse' },
       { key: 'blk', label: 'Reducción al bloquear', base: 0, step: 5, unit: '%', desc: 'Daño reducido al cubrirse' }
-    ];
+    ]);
 
-    const ANIM_DEFS = [
+    const ANIM_DEFS = deepFreeze([
       { name: 'idle',         row: 0,  frames: 6, fps: 8,  loop: true },
       { name: 'walk',         row: 1,  frames: 6, fps: 10, loop: true },
       { name: 'walkBack',     row: 2,  frames: 6, fps: 9,  loop: true },
@@ -2126,8 +2135,8 @@
       { name: 'hitstun',      row: 11, frames: 3, fps: 10, loop: false },
       { name: 'victory',      row: 12, frames: 5, fps: 7,  loop: true },
       { name: 'defeat',       row: 13, frames: 5, fps: 7,  loop: false }
-    ];
-    const ANIM_MAP = Object.fromEntries(ANIM_DEFS.map(a => [a.name, a]));
+    ]);
+    const ANIM_MAP = deepFreeze(Object.fromEntries(ANIM_DEFS.map(a => [a.name, a])));
 
     function getUpgradeCost(level) {
       if (level >= UPGRADE_MAX_LEVEL) return null;
@@ -3035,6 +3044,48 @@
       }
     }
 
+    function normalizeProfileFromServer(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const clean = Object.assign({}, raw);
+      clean.coins = Math.max(0, Math.floor(Number(clean.coins) || 0));
+      clean.diamonds = Math.max(0, Math.floor(Number(clean.diamonds) || 0));
+      clean.battlePoints = Math.max(0, Math.floor(Number(clean.battlePoints) || 0));
+      clean.rank = Math.min(3, Math.max(0, Math.floor(Number(clean.rank) || 0)));
+      clean.rankPoints = Math.max(0, Math.floor(Number(clean.rankPoints) || 0));
+      clean.maxRank = Math.min(3, Math.max(clean.rank, Math.floor(Number(clean.maxRank) || 0)));
+      clean.upgrades = {
+        hp: Math.min(UPGRADE_MAX_LEVEL, Math.max(0, Math.floor(Number(raw.upgrades && raw.upgrades.hp) || 0))),
+        dmg: Math.min(UPGRADE_MAX_LEVEL, Math.max(0, Math.floor(Number(raw.upgrades && raw.upgrades.dmg) || 0))),
+        res: Math.min(UPGRADE_MAX_LEVEL, Math.max(0, Math.floor(Number(raw.upgrades && raw.upgrades.res) || 0))),
+        blk: Math.min(UPGRADE_MAX_LEVEL, Math.max(0, Math.floor(Number(raw.upgrades && raw.upgrades.blk) || 0)))
+      };
+      const unlocked = {};
+      if (raw.unlockedCharacters && typeof raw.unlockedCharacters === 'object') {
+        Object.keys(raw.unlockedCharacters).forEach(id => {
+          if (raw.unlockedCharacters[id] === true) unlocked[id] = true;
+        });
+      }
+      CHARACTERS_REGISTRY.forEach(c => {
+        if (c.diamondCost === 0) unlocked[c.id] = true;
+      });
+      clean.unlockedCharacters = unlocked;
+      return clean;
+    }
+
+    async function syncUserFromDB(uid) {
+      if (state.isLocalMode || !db || !uid) return null;
+      const snap = await db.ref(`users/${uid}`).once('value');
+      const raw = snap.val();
+      if (!raw) return null;
+      const clean = normalizeProfileFromServer(raw);
+      if (clean) {
+        state.user = clean;
+        if (state.screen === 'lobby') renderLobby();
+        if (state.screen === 'select') renderSelectRoster();
+      }
+      return clean;
+    }
+
     async function initOrLoadUserProfile(fbUser, requestedUsername) {
       state.isLocalMode = false;
       showLoadingOverlay({ title: 'Cargando perfil...', sub: 'Conectando con Lucha Dojo' });
@@ -3049,14 +3100,7 @@
           profile = createDefaultProfile(fbUser.uid, fbUser.email, uname, shortId);
           await userRef.set(profile);
         } else {
-          // Asegurar campos nuevos y verificar reinicio trimestral
-          profile.upgrades = Object.assign({ hp: 0, dmg: 0, res: 0, blk: 0 }, profile.upgrades || {});
-          profile.unlockedCharacters = profile.unlockedCharacters || {};
-          CHARACTERS_REGISTRY.forEach(c => {
-            if (c.diamondCost === 0) profile.unlockedCharacters[c.id] = true;
-          });
-          if (typeof profile.maxRank !== 'number') profile.maxRank = profile.rank || 0;
-
+          profile = normalizeProfileFromServer(profile);
           const curQ = getQuarterKey();
           if (profile.seasonQuarter !== curQ) {
             profile.rank = 0;
@@ -3067,7 +3111,7 @@
           }
         }
 
-        state.user = profile;
+        state.user = normalizeProfileFromServer(profile);
         attachUserListeners(fbUser.uid);
         syncLeaderboardEntry();
         hideLoadingOverlay();
@@ -3087,21 +3131,8 @@
     function enterLocalMode() {
       detachUserListeners();
       state.isLocalMode = true;
-      const saved = localStorage.getItem('ld_local_profile');
-      if (saved) {
-        try {
-          state.user = JSON.parse(saved);
-        } catch (e) { state.user = null; }
-      }
-      if (!state.user) {
-        state.user = createDefaultProfile('local_player', '', 'Luchador Local', 'LCH-LOCL');
-        localStorage.setItem('ld_local_profile', JSON.stringify(state.user));
-      }
-      state.user.upgrades = Object.assign({ hp: 0, dmg: 0, res: 0, blk: 0 }, state.user.upgrades || {});
-      state.user.unlockedCharacters = state.user.unlockedCharacters || {};
-      CHARACTERS_REGISTRY.forEach(c => {
-        if (c.diamondCost === 0) state.user.unlockedCharacters[c.id] = true;
-      });
+      // Perfil invitado estrictamente en memoria privada (sin localStorage para datos sensibles)
+      state.user = normalizeProfileFromServer(createDefaultProfile('local_player', '', 'Luchador Local', 'LCH-LOCL'));
       state.friends = {};
       state.friendRequests = {};
       state.history = [];
@@ -3110,9 +3141,7 @@
     }
 
     function saveLocalProfile() {
-      if (state.isLocalMode && state.user) {
-        localStorage.setItem('ld_local_profile', JSON.stringify(state.user));
-      }
+      // No se guardan diamantes, monedas, rango ni personajes desbloqueados en localStorage
     }
 
     function handleSignOut() {
@@ -3158,10 +3187,7 @@
       listen(db.ref(`users/${uid}`), 'value', snap => {
         const val = snap.val();
         if (!val) return;
-        val.upgrades = Object.assign({ hp: 0, dmg: 0, res: 0, blk: 0 }, val.upgrades || {});
-        val.unlockedCharacters = val.unlockedCharacters || {};
-        CHARACTERS_REGISTRY.forEach(c => { if (c.diamondCost === 0) val.unlockedCharacters[c.id] = true; });
-        state.user = val;
+        state.user = normalizeProfileFromServer(val);
         if (state.screen === 'lobby') renderLobby();
         if (state.screen === 'select') renderSelectRoster();
       });
@@ -3317,7 +3343,7 @@
           <span class="kv-label">ID único</span>
           <span style="display:flex;align-items:center;gap:6px;">
             <span class="kv-val tabular">${escapeHtml(u.shortId)}</span>
-            <button class="small-btn" type="button" onclick="copyText('${escapeHtml(u.shortId)}')">Copiar</button>
+            <button class="small-btn" type="button" data-action="copyText" data-a1="${escapeHtml(u.shortId)}">Copiar</button>
           </span>
         </div>
         <div class="kv-row">
@@ -3366,7 +3392,7 @@
               <div class="upgrade-sub">${def.desc} (Niv. ${lvl}/${UPGRADE_MAX_LEVEL})</div>
               <div class="upgrade-bars">${pips}</div>
             </div>
-            <button class="small-btn ${canAfford ? 'accent' : ''}" type="button" ${cost === null || !canAfford ? 'disabled' : ''} onclick="buyUpgrade('${def.key}')">
+            <button class="small-btn ${canAfford ? 'accent' : ''}" type="button" ${cost === null || !canAfford ? 'disabled' : ''} data-action="buyUpgrade" data-a1="${escapeHtml(def.key)}">
               ${cost === null ? 'Máx.' : `${cost} mon.`}
             </button>
           </div>
@@ -3376,34 +3402,36 @@
     }
 
     async function buyUpgrade(statKey) {
-      if (!state.user) return;
-      const curLvl = Math.min(UPGRADE_MAX_LEVEL, Math.max(0, Number(state.user.upgrades[statKey]) || 0));
-      const cost = getUpgradeCost(curLvl);
-      if (cost === null) return;
-      if ((state.user.coins || 0) < cost) {
-        showToast('No tienes suficientes monedas de lucha.', 'err');
-        return;
-      }
+      if (!state.user || !ALLOWED_UPGRADE_KEYS.includes(statKey)) return;
 
       if (state.isLocalMode) {
+        const curLvl = Math.min(UPGRADE_MAX_LEVEL, Math.max(0, Number(state.user.upgrades[statKey]) || 0));
+        const cost = getUpgradeCost(curLvl);
+        if (cost === null || (state.user.coins || 0) < cost) {
+          showToast('No tienes suficientes monedas de lucha.', 'err');
+          return;
+        }
         state.user.coins -= cost;
         state.user.upgrades[statKey] = curLvl + 1;
-        saveLocalProfile();
         renderLobby();
         AudioSys.ui();
         showToast('Mejora aplicada.', 'ok');
         return;
       }
 
+      if (!db) return;
       try {
+        // Sincronizar siempre el saldo real desde Firebase antes de comprar
+        await syncUserFromDB(state.user.uid);
         const ref = db.ref(`users/${state.user.uid}`);
         const tx = await ref.transaction(cur => {
           if (!cur) return cur;
           cur.upgrades = cur.upgrades || { hp: 0, dmg: 0, res: 0, blk: 0 };
-          const lv = Number(cur.upgrades[statKey]) || 0;
+          const lv = Math.min(UPGRADE_MAX_LEVEL, Math.max(0, Math.floor(Number(cur.upgrades[statKey]) || 0)));
           const c = getUpgradeCost(lv);
-          if (c === null || (cur.coins || 0) < c) return; // abort
-          cur.coins = (cur.coins || 0) - c;
+          const realCoins = Number(cur.coins);
+          if (c === null || !Number.isFinite(realCoins) || Math.floor(realCoins) < c) return;
+          cur.coins = Math.floor(realCoins) - c;
           cur.upgrades[statKey] = lv + 1;
           return cur;
         });
@@ -3452,7 +3480,7 @@
       }
 
       const addForm = `
-        <form class="inline-form" onsubmit="sendFriendRequestById(event)">
+        <form class="inline-form" data-submit="sendFriendRequestById">
           <input id="friendIdInput" class="field-input tabular" type="text" placeholder="ID (ej. LCH-0001)" maxlength="12" />
           <button class="small-btn accent" type="submit">Agregar</button>
         </form>
@@ -3467,8 +3495,8 @@
               <div class="list-meta tabular">${escapeHtml(r.fromShortId)} · ${RANKS[r.fromRank || 0].name}</div>
             </div>
             <div class="list-actions">
-              <button class="small-btn accent" type="button" onclick="acceptFriendRequest('${r.fromUid}')">Aceptar</button>
-              <button class="small-btn danger" type="button" onclick="rejectFriendRequest('${r.fromUid}')">No</button>
+              <button class="small-btn accent" type="button" data-action="acceptFriendRequest" data-a1="${escapeHtml(r.fromUid)}">Aceptar</button>
+              <button class="small-btn danger" type="button" data-action="rejectFriendRequest" data-a1="${escapeHtml(r.fromUid)}">No</button>
             </div>
           </div>
         `).join('')}
@@ -3481,9 +3509,9 @@
             <div class="list-meta tabular">${escapeHtml(f.shortId)} · ${RANKS[f.rank || 0].name}</div>
           </div>
           <div class="list-actions">
-            <button class="small-btn accent" type="button" onclick="sendFriendlyInvite('${f.uid}', '${escapeHtml(f.username)}')">Desafiar</button>
-            <button class="small-btn" type="button" onclick="openChatModal('${f.uid}', '${escapeHtml(f.username)}', false)">Chat</button>
-            <button class="small-btn danger" type="button" title="Eliminar amigo" onclick="removeFriend('${f.uid}')">×</button>
+            <button class="small-btn accent" type="button" data-action="sendFriendlyInvite" data-a1="${escapeHtml(f.uid)}" data-a2="${escapeHtml(f.username)}">Desafiar</button>
+            <button class="small-btn" type="button" data-action="openChatModal" data-a1="${escapeHtml(f.uid)}" data-a2="${escapeHtml(f.username)}" data-a3="0">Chat</button>
+            <button class="small-btn danger" type="button" title="Eliminar amigo" data-action="removeFriend" data-a1="${escapeHtml(f.uid)}">×</button>
           </div>
         </div>
       `).join('') : `<div class="empty-msg">Aún no tienes amigos agregados (máx. 10).</div>`;
@@ -3510,8 +3538,8 @@
               <div class="list-meta tabular">${r.name} · ${escapeHtml(h.shortId || 'ID oculto')} · ${h.mode === 'rank' ? 'Rank' : 'Amistoso'}</div>
             </div>
             <div class="list-actions">
-              ${isFriend ? '' : `<button class="small-btn" type="button" onclick="sendFriendRequestDirect('${h.uid}')">+ Amigo</button>`}
-              <button class="small-btn" type="button" onclick="openChatModal('${h.uid}', '${escapeHtml(h.username)}', ${!isFriend})">Chat</button>
+              ${isFriend ? '' : `<button class="small-btn" type="button" data-action="sendFriendRequestDirect" data-a1="${escapeHtml(h.uid)}">+ Amigo</button>`}
+              <button class="small-btn" type="button" data-action="openChatModal" data-a1="${escapeHtml(h.uid)}" data-a2="${escapeHtml(h.username)}" data-a3="${isFriend ? '0' : '1'}">Chat</button>
             </div>
           </div>
         `;
@@ -3662,7 +3690,7 @@
         `Chat con ${otherName}`,
         `${expNotice}
          <div id="chatMessagesBox" class="chat-messages"></div>
-         <form class="inline-form" style="margin:0;" onsubmit="sendChatMessage(event, '${chatId}', ${Boolean(meta.isTemporary)}, ${meta.expiresAt || 'null'})">
+         <form class="inline-form" style="margin:0;" data-submit="sendChatMessage" data-a1="${escapeHtml(chatId)}" data-a2="${meta.isTemporary ? '1' : '0'}" data-a3="${meta.expiresAt ? String(meta.expiresAt) : ''}">
            <input id="chatMsgInput" class="field-input" type="text" maxlength="220" placeholder="Escribe un mensaje..." autocomplete="off" />
            <button class="btn-primary" type="submit" style="padding:8px 14px;">Enviar</button>
          </form>`
@@ -3712,61 +3740,81 @@
       }).catch(() => showToast('No se pudo enviar el mensaje.', 'err'));
     }
 
-    function openTransferModal() {
-      if (state.isLocalMode || !state.user) return;
+    async function openTransferModal() {
+      if (state.isLocalMode || !state.user || !db) return;
+      const realUser = await syncUserFromDB(state.user.uid).catch(() => state.user);
+      const realDiamonds = Math.max(0, Math.floor(Number(realUser && realUser.diamonds) || 0));
       openModal(
         'Transferir Diamantes',
-        `<div style="font-size:13px;color:var(--muted);">Saldo disponible: <strong style="color:#7dd3fc;" class="tabular">${state.user.diamonds || 0} diamantes</strong></div>
+        `<div style="font-size:13px;color:var(--muted);">Saldo disponible: <strong style="color:#7dd3fc;" class="tabular">${realDiamonds} diamantes</strong></div>
          <input id="txTargetId" class="field-input tabular" type="text" maxlength="12" placeholder="ID del destinatario (ej. LCH-0002)" />
          <input id="txAmount" class="field-input tabular" type="number" min="1" step="1" placeholder="Cantidad de diamantes" />
          <div id="txError" class="auth-error hidden"></div>`,
-        `<button class="btn-secondary" type="button" onclick="closeModal()">Cancelar</button>
-         <button id="txSubmitBtn" class="btn-primary" type="button" onclick="executeDiamondTransfer()">Transferir</button>`
+        `<button class="btn-secondary" type="button" data-action="closeModal">Cancelar</button>
+         <button id="txSubmitBtn" class="btn-primary" type="button" data-action="executeDiamondTransfer">Transferir</button>`
       );
     }
 
     async function executeDiamondTransfer() {
+      if (state.isLocalMode || !db || !state.user) return;
       const targetId = document.getElementById('txTargetId').value.trim().toUpperCase();
-      const amount = Math.floor(Number(document.getElementById('txAmount').value));
+      const rawAmountStr = document.getElementById('txAmount').value.trim();
+      const amount = Number(rawAmountStr);
       const errEl = document.getElementById('txError');
       const btn = document.getElementById('txSubmitBtn');
       const showErr = m => { errEl.textContent = m; errEl.classList.remove('hidden'); };
 
       if (!targetId) return showErr('Ingresa el ID corto del destinatario.');
-      if (targetId === state.user.shortId) return showErr('No puedes transferirte diamantes a ti mismo.');
-      if (!Number.isFinite(amount) || amount < 1) return showErr('Ingresa una cantidad válida mayor a 0.');
-      if ((state.user.diamonds || 0) < amount) return showErr('Saldo insuficiente de diamantes.');
+      if (!/^\d+$/.test(rawAmountStr) || !Number.isSafeInteger(amount) || amount < 1) {
+        return showErr('Ingresa una cantidad entera válida mayor a 0.');
+      }
 
       btn.disabled = true;
       errEl.classList.add('hidden');
       try {
+        // Sincronizar siempre el saldo real desde Firebase antes de transferir
+        const realSender = await syncUserFromDB(state.user.uid);
+        if (!realSender) return showErr('No se pudo verificar tu cuenta en Firebase.');
+        if (targetId === realSender.shortId) return showErr('No puedes transferirte diamantes a ti mismo.');
+        if (realSender.diamonds < amount) return showErr('Saldo insuficiente de diamantes.');
+
         const snap = await db.ref(`shortIds/${targetId}`).once('value');
         const receiver = snap.val();
         if (!receiver || !receiver.uid) return showErr('No se encontró un jugador con ese ID.');
+        if (receiver.uid === state.user.uid) return showErr('No puedes transferirte diamantes a ti mismo.');
 
-        // Descuento atómico en el saldo del remitente
+        // Descuento atómico verificando saldo real en la base de datos
         const senderTx = await db.ref(`users/${state.user.uid}/diamonds`).transaction(cur => {
-          const val = Number(cur) || 0;
-          if (val < amount) return; // aborta si no alcanza
+          const val = Number(cur);
+          if (!Number.isFinite(val) || Math.floor(val) !== val || val < amount) return;
           return val - amount;
         });
         if (!senderTx.committed) return showErr('Saldo insuficiente de diamantes.');
 
         try {
-          await db.ref(`users/${receiver.uid}/diamonds`).transaction(cur => (Number(cur) || 0) + amount);
+          await db.ref(`users/${receiver.uid}/diamonds`).transaction(cur => {
+            const val = Number(cur);
+            const safeVal = Number.isFinite(val) && val > 0 ? Math.floor(val) : 0;
+            return safeVal + amount;
+          });
           await db.ref('diamondTransfers').push({
             fromUid: state.user.uid,
-            fromShortId: state.user.shortId,
+            fromShortId: realSender.shortId,
             toUid: receiver.uid,
             toShortId: targetId,
             amount,
-            ts: Date.now()
+            ts: firebase.database.ServerValue.TIMESTAMP
           });
+          await syncUserFromDB(state.user.uid).catch(() => {});
           closeModal();
           showToast(`Enviaste ${amount} diamantes a ${receiver.username || targetId}.`, 'ok');
         } catch (creditErr) {
-          // Reembolso si falla el abono
-          await db.ref(`users/${state.user.uid}/diamonds`).transaction(cur => (Number(cur) || 0) + amount);
+          // Reembolso atómico si falla el abono
+          await db.ref(`users/${state.user.uid}/diamonds`).transaction(cur => {
+            const val = Number(cur);
+            const safeVal = Number.isFinite(val) && val > 0 ? Math.floor(val) : 0;
+            return safeVal + amount;
+          });
           showErr('Error al acreditar al destinatario; tu saldo fue reembolsado.');
         }
       } catch (err) {
@@ -3816,6 +3864,8 @@
       detachRoomListeners();
       state.matchmakingElapsed = 0;
 
+      // Sincronizar siempre perfil real desde Firebase antes de entrar a Rank
+      await syncUserFromDB(state.user.uid).catch(() => {});
       const myUid = state.user.uid;
       const myQueueRef = db.ref(`matchmaking_queue/${myUid}`);
       const myAssignRef = db.ref(`matchmakingAssignments/${myUid}`);
@@ -4106,8 +4156,8 @@
         'ok',
         25000,
         `<div style="display:flex;gap:6px;">
-           <button class="small-btn accent" type="button" onclick="respondFriendlyInvite('${inv.inviteId}','${targetMatch}',true,this)">Aceptar</button>
-           <button class="small-btn danger" type="button" onclick="respondFriendlyInvite('${inv.inviteId}','${targetMatch}',false,this)">Rechazar</button>
+           <button class="small-btn accent" type="button" data-action="respondFriendlyInvite" data-a1="${escapeHtml(inv.inviteId)}" data-a2="${escapeHtml(targetMatch)}" data-a3="1">Aceptar</button>
+           <button class="small-btn danger" type="button" data-action="respondFriendlyInvite" data-a1="${escapeHtml(inv.inviteId)}" data-a2="${escapeHtml(targetMatch)}" data-a3="0">Rechazar</button>
          </div>`
       );
       if (toast) toast.id = id;
@@ -4363,7 +4413,7 @@
         const selP1 = state.p1CharId === c.id;
         const selP2 = state.p2CharId === c.id;
         return `
-          <button class="char-card ${selP1 ? 'selected-p1' : ''} ${selP2 && !selP1 ? 'selected-p2' : ''} ${!unlocked ? 'locked' : ''}" type="button" onclick="pickCharacter('${c.id}')">
+          <button class="char-card ${selP1 ? 'selected-p1' : ''} ${selP2 && !selP1 ? 'selected-p2' : ''} ${!unlocked ? 'locked' : ''}" type="button" data-action="pickCharacter" data-a1="${escapeHtml(c.id)}">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
               <span style="width:12px;height:12px;border-radius:3px;background:${c.fallbackColor};display:inline-block;flex-shrink:0;"></span>
               <span style="font-size:11px;color:${unlocked ? 'var(--dim)' : '#7dd3fc'};display:inline-flex;align-items:center;gap:3px;white-space:nowrap;">${unlocked ? (c.tier === 'special' ? 'Especial' : 'Disponible') : `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>${c.diamondCost} diam.`}</span>
@@ -4414,28 +4464,43 @@
       const myChar = (state.activeRole === 'p2' && (state.selectMode === 'rank' || state.selectMode === 'friendly')) ? state.p2CharId : state.p1CharId;
       const def = getCharDef(myChar);
       if (!def || isCharUnlocked(def)) return;
+      const realCost = Math.floor(Number(def.diamondCost) || 0);
+      if (realCost <= 0) return;
       if (state.isLocalMode || !db || !state.user) {
         showToast('Inicia sesión para desbloquear personajes especiales con diamantes.', 'err');
         return;
       }
-      if ((state.user.diamonds || 0) < def.diamondCost) {
-        showToast(`Necesitas ${def.diamondCost} diamantes para desbloquear a ${def.name}.`, 'err');
-        return;
-      }
       try {
+        // Sincronizar siempre el saldo real desde Firebase antes de comprar el héroe
+        const realUser = await syncUserFromDB(state.user.uid);
+        if (!realUser) {
+          showToast('No se pudo verificar tu saldo en Firebase.', 'err');
+          return;
+        }
+        if (realUser.unlockedCharacters && realUser.unlockedCharacters[def.id] === true) {
+          renderSelectRoster();
+          return;
+        }
+        if (realUser.diamonds < realCost) {
+          showToast(`Necesitas ${realCost} diamantes para desbloquear a ${def.name}.`, 'err');
+          return;
+        }
         const tx = await db.ref(`users/${state.user.uid}`).transaction(cur => {
           if (!cur) return cur;
-          if ((cur.diamonds || 0) < def.diamondCost) return;
-          cur.diamonds = (cur.diamonds || 0) - def.diamondCost;
           cur.unlockedCharacters = cur.unlockedCharacters || {};
+          if (cur.unlockedCharacters[def.id] === true) return;
+          const realDiamonds = Number(cur.diamonds);
+          if (!Number.isFinite(realDiamonds) || Math.floor(realDiamonds) < realCost) return;
+          cur.diamonds = Math.floor(realDiamonds) - realCost;
           cur.unlockedCharacters[def.id] = true;
           return cur;
         });
         if (tx.committed) {
+          await syncUserFromDB(state.user.uid).catch(() => {});
           showToast(`¡${def.name} desbloqueado!`, 'ok');
           renderSelectRoster();
         } else {
-          showToast('Diamantes insuficientes.', 'err');
+          showToast('Diamantes insuficientes o personaje ya desbloqueado.', 'err');
         }
       } catch (err) {
         showToast('Error al desbloquear personaje.', 'err');
@@ -4713,6 +4778,10 @@
       fight.roundResult = null;
       fight.roundWinner = null;
       fight.roundWinsNeeded = cfg.mode === 'survival' ? 1 : 2;
+      fight.survivalRoundId = cfg.mode === 'survival'
+        ? `surv_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`
+        : null;
+      fight.survivalRewardClaimed = false;
       fight.p1Wins = 0;
       fight.p2Wins = 0;
       fight.isExtraRound = false;
@@ -5479,10 +5548,17 @@
       let summaryLines = [];
       if (fight.mode === 'survival') {
         if (didIWin) {
-          state.survivalStreak += 1;
-          summaryLines.push(`Racha actual: ${state.survivalStreak} victorias`);
-          summaryLines.push(`+${SURVIVAL_DIAMOND_REWARD} Diamantes`);
-          await grantReward({ diamonds: SURVIVAL_DIAMOND_REWARD, survivalBest: state.survivalStreak });
+          if (fight.survivalRewardClaimed) return;
+          fight.survivalRewardClaimed = true;
+          const roundId = fight.survivalRoundId || `surv_${Date.now()}`;
+          const nextStreak = state.survivalStreak + 1;
+          const claimed = await claimSurvivalRewardOnce(roundId, nextStreak);
+          if (claimed) {
+            state.survivalStreak = nextStreak;
+            summaryLines.push(`Racha actual: ${state.survivalStreak} victorias`);
+            summaryLines.push(`+${SURVIVAL_DIAMOND_REWARD} Diamantes`);
+            showToast(`¡Victoria en Supervivencia! +${SURVIVAL_DIAMOND_REWARD} Diamantes · Siguiente rival...`, 'ok', 2800);
+          }
           setTimeout(() => {
             if (!fight.active) return;
             const nextChar = CHARACTERS_REGISTRY[Math.floor(Math.random() * CHARACTERS_REGISTRY.length)].id;
@@ -5495,7 +5571,6 @@
               myRole: 'p1'
             });
           }, 1900);
-          showToast(`¡Victoria en Supervivencia! +${SURVIVAL_DIAMOND_REWARD} Diamantes · Siguiente rival...`, 'ok', 2800);
           return;
         } else {
           summaryLines.push(`Racha final: ${state.survivalStreak} victorias`);
@@ -5514,7 +5589,7 @@
              <div style="font-size:15px;color:var(--text);font-weight:600;margin-bottom:6px;">${escapeHtml(winName)} ganó el combate</div>
              ${summaryLines.map(l => `<div>${escapeHtml(l)}</div>`).join('')}
            </div>`,
-          `<button class="btn-primary" type="button" style="width:100%;padding:14px 18px;font-size:15px;font-weight:700;" onclick="closeModal(); showScreen('lobby');">Volver al Lobby</button>`
+          `<button class="btn-primary" type="button" style="width:100%;padding:14px 18px;font-size:15px;font-weight:700;" data-action="closeModalAndLobby">Volver al Lobby</button>`
         );
       }, 1500);
     }
@@ -5565,7 +5640,7 @@
              <div id="matchResultLines">${lines.map(l => `<div>${escapeHtml(l)}</div>`).join('')}</div>
              <div id="autoReturnCountdown" style="margin-top:12px;font-size:12px;color:var(--dim);">Volviendo al Lobby automáticamente en ${countdownSec}s...</div>
            </div>`,
-          `<button class="btn-primary" type="button" style="width:100%;padding:14px 18px;font-size:15px;font-weight:700;" onclick="acknowledgeClosedRoom('${roomId}')">Volver al Lobby</button>`
+          `<button class="btn-primary" type="button" style="width:100%;padding:14px 18px;font-size:15px;font-weight:700;" data-action="acknowledgeClosedRoom" data-a1="${escapeHtml(roomId)}">Volver al Lobby</button>`
         );
       };
 
@@ -5637,6 +5712,23 @@
       if (!db || !state.user || !matchId || state.isLocalMode) {
         return { alreadySettled: false, coinReward: 0 };
       }
+      // Verificar estado oficial de la sala en Firebase antes de acreditar Rank
+      let verifiedWon = Boolean(won);
+      if (mode === 'rank') {
+        try {
+          const rSnap = await db.ref(`rooms/${matchId}`).once('value');
+          const r = rSnap.val();
+          if (!r || (r.status !== 'finished' && r.status !== 'ended')) {
+            return { alreadySettled: false, coinReward: 0, timedOut: true };
+          }
+          const officialWinner = r.winner || r.winnerUid || null;
+          if (officialWinner) {
+            verifiedWon = officialWinner === state.user.uid;
+          }
+        } catch (e) {
+          return { alreadySettled: false, coinReward: 0, timedOut: true };
+        }
+      }
       let alreadySettled = false;
       let appliedCoinReward = 0;
       try {
@@ -5650,20 +5742,21 @@
             appliedCoinReward = cur.settledMatches[matchId].coinReward || 0;
             return; // Evita duplicar recompensas, puntos o victorias/derrotas
           }
-          const coinReward = (mode === 'rank' && won) ? ((RANKS[cur.rank || 0] && RANKS[cur.rank || 0].coinReward) || 0) : 0;
+          const curRank = Math.min(3, Math.max(0, Math.floor(Number(cur.rank) || 0)));
+          const coinReward = (mode === 'rank' && verifiedWon) ? ((RANKS[curRank] && RANKS[curRank].coinReward) || 0) : 0;
           appliedCoinReward = coinReward;
           if (mode === 'rank') {
-            let r = cur.rank || 0;
-            let pts = cur.rankPoints || 0;
-            if (won) {
+            let r = curRank;
+            let pts = Math.max(0, Math.floor(Number(cur.rankPoints) || 0));
+            if (verifiedWon) {
               pts += 1;
               if (r < 3 && pts >= RANK_POINTS_TO_PROMOTE) {
                 r += 1;
                 pts = 0;
               }
-              cur.wins = (cur.wins || 0) + 1;
-              cur.battlePoints = (cur.battlePoints || 0) + RANK_WIN_BP;
-              cur.coins = (cur.coins || 0) + coinReward;
+              cur.wins = Math.max(0, Math.floor(Number(cur.wins) || 0)) + 1;
+              cur.battlePoints = Math.max(0, Math.floor(Number(cur.battlePoints) || 0)) + RANK_WIN_BP;
+              cur.coins = Math.max(0, Math.floor(Number(cur.coins) || 0)) + coinReward;
             } else {
               pts -= 1;
               if (pts < 0) {
@@ -5674,14 +5767,14 @@
                   pts = 0;
                 }
               }
-              cur.losses = (cur.losses || 0) + 1;
+              cur.losses = Math.max(0, Math.floor(Number(cur.losses) || 0)) + 1;
             }
             cur.rank = r;
             cur.rankPoints = pts;
-            if (r > (cur.maxRank || 0)) cur.maxRank = r;
+            if (r > (Number(cur.maxRank) || 0)) cur.maxRank = r;
           }
           cur.settledMatches[matchId] = {
-            result: won ? 'win' : 'loss',
+            result: verifiedWon ? 'win' : 'loss',
             mode,
             coinReward,
             settledAt: Date.now()
@@ -5697,66 +5790,40 @@
           syncLeaderboardEntry();
         }
         if (tx.committed && oppData && oppData.uid) {
-          await recordHistoryRival(won ? 'win' : 'loss', mode, oppData);
+          await recordHistoryRival(verifiedWon ? 'win' : 'loss', mode, oppData);
         }
       } catch (e) {}
       return { alreadySettled, coinReward: appliedCoinReward };
     }
 
-    async function grantReward({ coins = 0, diamonds = 0, bp = 0, survivalBest = 0 }) {
-      if (!state.user) return;
-      if (state.isLocalMode) {
-        state.user.coins = (state.user.coins || 0) + coins;
-        state.user.diamonds = (state.user.diamonds || 0) + diamonds;
-        state.user.battlePoints = (state.user.battlePoints || 0) + bp;
-        if (survivalBest > (state.user.survivalBest || 0)) state.user.survivalBest = survivalBest;
-        saveLocalProfile();
-        return;
-      }
-      await db.ref(`users/${state.user.uid}`).transaction(cur => {
-        if (!cur) return cur;
-        cur.coins = (cur.coins || 0) + coins;
-        cur.diamonds = (cur.diamonds || 0) + diamonds;
-        cur.battlePoints = (cur.battlePoints || 0) + bp;
-        if (survivalBest > (cur.survivalBest || 0)) cur.survivalBest = survivalBest;
-        return cur;
-      }).catch(() => {});
-      syncLeaderboardEntry();
-    }
+    const claimedSurvivalLocal = new Set();
+    async function claimSurvivalRewardOnce(roundId, survivalStreak) {
+      if (!state.user || !roundId || claimedSurvivalLocal.has(roundId)) return false;
+      claimedSurvivalLocal.add(roundId);
+      const reward = SURVIVAL_DIAMOND_REWARD; // Constante congelada (3 diamantes)
+      const safeStreak = Math.max(0, Math.floor(Number(survivalStreak) || 0));
 
-    async function applyRankOutcome(won, coinReward) {
-      if (!db || !state.user) return;
-      await db.ref(`users/${state.user.uid}`).transaction(cur => {
-        if (!cur) return cur;
-        let r = cur.rank || 0;
-        let pts = cur.rankPoints || 0;
-        if (won) {
-          pts += 1;
-          if (r < 3 && pts >= RANK_POINTS_TO_PROMOTE) {
-            r += 1;
-            pts = 0;
-          }
-          cur.wins = (cur.wins || 0) + 1;
-          cur.battlePoints = (cur.battlePoints || 0) + RANK_WIN_BP;
-          cur.coins = (cur.coins || 0) + coinReward;
-        } else {
-          pts -= 1;
-          if (pts < 0) {
-            if (r > 0) {
-              r -= 1;
-              pts = RANK_POINTS_TO_PROMOTE - 1;
-            } else {
-              pts = 0;
-            }
-          }
-          cur.losses = (cur.losses || 0) + 1;
-        }
-        cur.rank = r;
-        cur.rankPoints = pts;
-        if (r > (cur.maxRank || 0)) cur.maxRank = r;
-        return cur;
-      }).catch(() => {});
-      syncLeaderboardEntry();
+      if (state.isLocalMode || !db) {
+        state.user.diamonds = Math.max(0, Math.floor(Number(state.user.diamonds) || 0)) + reward;
+        if (safeStreak > (state.user.survivalBest || 0)) state.user.survivalBest = safeStreak;
+        return true;
+      }
+
+      try {
+        const tx = await db.ref(`users/${state.user.uid}`).transaction(cur => {
+          if (!cur) return cur;
+          cur.settledSurvival = cur.settledSurvival || {};
+          if (cur.settledSurvival[roundId]) return; // Evita reclamar el mismo round dos veces
+          const realDiamonds = Math.max(0, Math.floor(Number(cur.diamonds) || 0));
+          cur.diamonds = realDiamonds + reward;
+          if (safeStreak > (Number(cur.survivalBest) || 0)) cur.survivalBest = safeStreak;
+          cur.settledSurvival[roundId] = { settledAt: Date.now() };
+          return cur;
+        });
+        return Boolean(tx.committed);
+      } catch (e) {
+        return false;
+      }
     }
 
     async function recordHistoryRival(result, mode, oppOverride = null) {
@@ -5926,8 +5993,8 @@
         openModal(
           '¿Salir del combate?',
           `<p style="color:var(--muted);">Si abandonas ahora en línea, tu rival recibirá la victoria.</p>`,
-          `<button class="btn-secondary" type="button" onclick="closeModal()">Seguir peleando</button>
-           <button class="btn-primary" type="button" onclick="closeModal(); leaveFightNow();">Abandonar</button>`
+          `<button class="btn-secondary" type="button" data-action="closeModal">Seguir peleando</button>
+           <button class="btn-primary" type="button" data-action="closeModalAndLeave">Abandonar</button>`
         );
       } else {
         leaveFightNow();
@@ -6362,22 +6429,90 @@
     }
 
     /* =====================================================================
-       14. EXPOSICIÓN DE HANDLERS Y ARRANQUE DE LA APLICACIÓN
+       14. DISPATCHER PRIVADO (SIN EXPONER FUNCIONES EN window) Y ARRANQUE
        ===================================================================== */
-    Object.assign(window, {
-      setAuthTab, handleAuthSubmit, enterLocalMode, handleSignOut,
-      toggleMute, toggleFullscreen, togglePanel, focusPanel, buyUpgrade, copyText,
-      sendFriendRequestById, sendFriendRequestDirect, acceptFriendRequest,
-      rejectFriendRequest, removeFriend, openChatModal, sendChatMessage,
-      openTransferModal, executeDiamondTransfer, closeModal,
-      startRankMatchmaking, cancelMatchmaking, sendFriendlyInvite,
-      cancelFriendlyInvite, respondFriendlyInvite, startPracticeSelect,
-      startSurvivalMode, setPracticePickSlot, pickCharacter,
-      unlockSelectedChar, confirmCharacterSelection, cancelSelection,
-      toggleTouchOverlay, confirmLeaveFight, leaveFightNow
+    const UI_CLICK_ACTIONS = Object.freeze({
+      dismissRotateHint: () => {
+        const el = document.getElementById('rotateHint');
+        if (el) el.classList.remove('active-hint');
+      },
+      setAuthTab: (el) => setAuthTab(el.dataset.a1),
+      enterLocalMode: () => enterLocalMode(),
+      handleSignOut: () => handleSignOut(),
+      toggleMute: () => toggleMute(),
+      toggleFullscreen: () => toggleFullscreen(),
+      togglePanel: (el) => togglePanel(el.dataset.a1),
+      focusPanel: (el) => focusPanel(el.dataset.a1),
+      buyUpgrade: (el) => buyUpgrade(el.dataset.a1),
+      copyText: (el) => copyText(el.dataset.a1),
+      acceptFriendRequest: (el) => acceptFriendRequest(el.dataset.a1),
+      rejectFriendRequest: (el) => rejectFriendRequest(el.dataset.a1),
+      removeFriend: (el) => removeFriend(el.dataset.a1),
+      sendFriendlyInvite: (el) => sendFriendlyInvite(el.dataset.a1, el.dataset.a2),
+      sendFriendRequestDirect: (el) => sendFriendRequestDirect(el.dataset.a1),
+      openChatModal: (el) => openChatModal(el.dataset.a1, el.dataset.a2, el.dataset.a3 === '1'),
+      openTransferModal: () => openTransferModal(),
+      executeDiamondTransfer: () => executeDiamondTransfer(),
+      closeModal: () => closeModal(),
+      closeModalAndLobby: () => { closeModal(); showScreen('lobby'); },
+      closeModalAndLeave: () => { closeModal(); leaveFightNow(); },
+      acknowledgeClosedRoom: (el) => acknowledgeClosedRoom(el.dataset.a1),
+      startRankMatchmaking: () => startRankMatchmaking(),
+      cancelMatchmaking: () => cancelMatchmaking(),
+      cancelFriendlyInvite: () => cancelFriendlyInvite(),
+      respondFriendlyInvite: (el) => respondFriendlyInvite(el.dataset.a1, el.dataset.a2, el.dataset.a3 === '1', el),
+      startPracticeSelect: () => startPracticeSelect(),
+      startSurvivalMode: () => startSurvivalMode(),
+      setPracticePickSlot: (el) => setPracticePickSlot(el.dataset.a1),
+      pickCharacter: (el) => pickCharacter(el.dataset.a1),
+      unlockSelectedChar: () => unlockSelectedChar(),
+      confirmCharacterSelection: () => confirmCharacterSelection(),
+      cancelSelection: () => cancelSelection(),
+      toggleTouchOverlay: () => toggleTouchOverlay(),
+      confirmLeaveFight: () => confirmLeaveFight(),
+      leaveFightNow: () => leaveFightNow()
     });
 
+    const UI_SUBMIT_ACTIONS = Object.freeze({
+      handleAuthSubmit: (ev) => handleAuthSubmit(ev),
+      sendFriendRequestById: (ev) => sendFriendRequestById(ev),
+      sendChatMessage: (ev, form) => sendChatMessage(
+        ev,
+        form.dataset.a1,
+        form.dataset.a2 === '1',
+        form.dataset.a3 ? Number(form.dataset.a3) : null
+      )
+    });
+
+    function bindPrivateUiDelegation() {
+      document.addEventListener('click', ev => {
+        const target = ev.target && ev.target.closest ? ev.target.closest('[data-action]') : null;
+        if (!target || target.disabled) return;
+        const fn = UI_CLICK_ACTIONS[target.dataset.action];
+        if (fn) fn(target, ev);
+      });
+      document.addEventListener('submit', ev => {
+        const form = ev.target && ev.target.closest ? ev.target.closest('[data-submit]') : null;
+        if (!form) return;
+        const fn = UI_SUBMIT_ACTIONS[form.dataset.submit];
+        if (fn) fn(ev, form);
+      });
+      // Protección básica sobre canvas e imágenes del juego
+      ['fightCanvas', 'p1PreviewCanvas', 'p2PreviewCanvas'].forEach(id => {
+        const c = document.getElementById(id);
+        if (c) c.addEventListener('contextmenu', ev => ev.preventDefault());
+      });
+      document.addEventListener('dragstart', ev => {
+        if (ev.target && (ev.target.tagName === 'IMG' || ev.target.tagName === 'CANVAS')) {
+          ev.preventDefault();
+        }
+      });
+    }
+
     function bootstrap() {
+      // Limpiar cualquier perfil local legado que contuviera monedas, diamantes o personajes
+      try { localStorage.removeItem('ld_local_profile'); } catch (e) {}
+      bindPrivateUiDelegation();
       AudioSys.syncButtons();
       syncFullscreenButtons();
       bindTouchControls();
