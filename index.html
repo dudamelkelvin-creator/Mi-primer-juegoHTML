@@ -382,12 +382,41 @@
       gap: 14px;
     }
     .rank-svg-wrap {
-      width: 52px;
-      height: 52px;
+      width: 62px;
+      height: 62px;
       flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
+    }
+    .badge-img {
+      display: inline-block;
+      object-fit: contain;
+      flex-shrink: 0;
+      user-select: none;
+      -webkit-user-drag: none;
+      pointer-events: none;
+    }
+    .badge-hero {
+      width: 62px;
+      height: 62px;
+      filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.72));
+    }
+    .badge-md {
+      width: 36px;
+      height: 36px;
+      filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.65));
+    }
+    .badge-profile {
+      width: 22px;
+      height: 22px;
+      vertical-align: middle;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+    }
+    .badge-hud {
+      width: 24px;
+      height: 24px;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 1px rgba(0, 0, 0, 0.95));
     }
     .hero-user-title {
       font-family: var(--font-display);
@@ -841,6 +870,16 @@
       width: 100%;
     }
     .fighter-hud.p2 .hud-subbars { flex-direction: row-reverse; }
+    .hud-badges-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 2px;
+      min-height: 24px;
+      pointer-events: none;
+    }
+    .fighter-hud.p1 .hud-badges-row { justify-content: flex-start; }
+    .fighter-hud.p2 .hud-badges-row { justify-content: flex-start; flex-direction: row-reverse; }
     .sp-track {
       flex: 1;
       max-width: 210px;
@@ -1240,6 +1279,9 @@
       .fhud-sub { font-size: 11px; }
       .hp-track { height: 14px; }
       .sp-track { height: 6px; }
+      .rank-svg-wrap, .badge-hero { width: 56px; height: 56px; }
+      .hud-badges-row { gap: 4px; min-height: 22px; margin-top: 1px; }
+      .badge-hud { width: 22px; height: 22px; }
       .hud-timer-num { font-size: 28px; }
       .hud-timer-box { min-width: 60px; padding: 2px 6px 4px; }
       .hud-mini-btn { width: 25px; height: 25px; }
@@ -1530,6 +1572,7 @@
             </div>
             <div id="hudP1Pips" class="round-pips"></div>
           </div>
+          <div id="hudP1Badges" class="hud-badges-row" aria-label="Emblemas Jugador 1"></div>
         </div>
 
         <div class="hud-center-col">
@@ -1564,6 +1607,7 @@
             </div>
             <div id="hudP2Pips" class="round-pips"></div>
           </div>
+          <div id="hudP2Badges" class="hud-badges-row" aria-label="Emblemas Jugador 2"></div>
         </div>
       </div>
 
@@ -2099,6 +2143,20 @@
       { id: 2, name: 'Gran Maestro', color: '#f59e0b', coinReward: 25 },
       { id: 3, name: 'Glorioso', color: '#f43f5e', coinReward: 25 }
     ]);
+    const BADGE_ASSETS = deepFreeze({
+      ranks: {
+        0: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798515023/Novato.png',
+        1: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798515044/Maestro.png',
+        2: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798515058/Gran_maestro.png',
+        3: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798515074/Glorioso.png'
+      },
+      collector: {
+        common: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798515088/Coleccion_comun.png',
+        mid:    'https://res.cloudinary.com/qq88nkhe/image/upload/v1798515102/Coleccion_medio.png',
+        max:    'https://res.cloudinary.com/qq88nkhe/image/upload/v1798515120/Coleccionista_maximo.png'
+      },
+      topGlobal: 'https://res.cloudinary.com/qq88nkhe/image/upload/v1798515135/Top_global.png'
+    });
     const RANK_POINTS_TO_PROMOTE = 25;
     const LEADERBOARD_MIN_BP = 5000;
     const MAX_FRIENDS = 10;
@@ -2198,19 +2256,48 @@
       return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
     }
 
+    function clampRank(rankIdx) {
+      return Math.min(3, Math.max(0, Math.floor(Number(rankIdx) || 0)));
+    }
+
+    function getRankBadgeUrl(rankIdx) {
+      return BADGE_ASSETS.ranks[clampRank(rankIdx)] || BADGE_ASSETS.ranks[0];
+    }
+
+    function getOwnedFighterCount(userObj) {
+      const unlocked = (userObj && userObj.unlockedCharacters) || {};
+      return CHARACTERS_REGISTRY.filter(c => c.diamondCost === 0 || Boolean(unlocked[c.id])).length;
+    }
+
+    function getCollectorBadgeInfo(userObjOrCount) {
+      const total = CHARACTERS_REGISTRY.length;
+      const count = typeof userObjOrCount === 'number'
+        ? Math.max(0, Math.min(total, Math.floor(userObjOrCount)))
+        : getOwnedFighterCount(userObjOrCount);
+      const pct = total > 0 ? (count / total) * 100 : 0;
+      if (total > 0 && count >= total) {
+        return { key: 'max', url: BADGE_ASSETS.collector.max, label: 'Coleccionista Máximo', count, total, pct: 100 };
+      }
+      if (pct >= 80) {
+        return { key: 'mid', url: BADGE_ASSETS.collector.mid, label: 'Coleccionista Medio', count, total, pct };
+      }
+      return { key: 'common', url: BADGE_ASSETS.collector.common, label: 'Coleccionista Común', count, total, pct };
+    }
+
+    function isUidInTop100(uid) {
+      return Boolean(uid && state.top100Uids instanceof Set && state.top100Uids.has(uid));
+    }
+
+    function badgeImgHtml(url, alt, sizeClass) {
+      const safeAlt = escapeHtml(alt || '');
+      return `<img class="badge-img ${sizeClass}" src="${url}" alt="${safeAlt}" title="${safeAlt}" referrerpolicy="no-referrer" decoding="async" draggable="false" />`;
+    }
+
     function rankBadgeSvg(rankIdx, size = 40) {
-      const r = RANKS[Math.min(3, Math.max(0, rankIdx || 0))];
-      const inner = rankIdx === 3
-        ? `<path d="M24 10l3.6 7.5 8.4 1.1-6.1 5.9 1.5 8.3L24 28.8 16.6 32.8l1.5-8.3-6.1-5.9 8.4-1.1L24 10z" fill="${r.color}"/>`
-        : rankIdx === 2
-        ? `<path d="M24 11l9 13-9 13-9-13 9-13z" fill="${r.color}"/><path d="M24 17l4.5 7-4.5 7-4.5-7 4.5-7z" fill="#fff7ed"/>`
-        : rankIdx === 1
-        ? `<path d="M15 30l9-14 9 14H15z" fill="${r.color}"/>`
-        : `<circle cx="24" cy="24" r="7" fill="${r.color}"/>`;
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none" aria-label="${r.name}">
-        <path d="M24 3l17 8v15c0 10.5-7.4 16.8-17 19-9.6-2.2-17-8.5-17-19V11l17-8z" fill="#15151d" stroke="${r.color}" stroke-width="2.5"/>
-        ${inner}
-      </svg>`;
+      const rIdx = clampRank(rankIdx);
+      const r = RANKS[rIdx];
+      const sizeClass = size >= 48 ? 'badge-hero' : size <= 24 ? 'badge-profile' : 'badge-md';
+      return badgeImgHtml(getRankBadgeUrl(rIdx), `Rango ${r.name}`, sizeClass);
     }
 
     function speakerIconSvg(muted) {
@@ -2821,6 +2908,8 @@
       friendRequests: {},
       history: [],
       leaderboard: [],
+      top100Uids: new Set(),
+      fightOppMeta: null,
       onlinePresence: {},
       activeListeners: [],
       roomListeners: [],
@@ -3136,6 +3225,9 @@
       state.friends = {};
       state.friendRequests = {};
       state.history = [];
+      state.leaderboard = [];
+      state.top100Uids = new Set();
+      state.fightOppMeta = null;
       showScreen('lobby');
       showToast('Modo local activo: puedes jugar CPU y Supervivencia.', '', 3600);
     }
@@ -3149,6 +3241,9 @@
       detachUserListeners();
       state.user = null;
       state.isLocalMode = false;
+      state.leaderboard = [];
+      state.top100Uids = new Set();
+      state.fightOppMeta = null;
       if (firebaseReady && auth && auth.currentUser) {
         db.ref(`users/${auth.currentUser.uid}`).update({ online: false, lastSeen: Date.now() }).catch(() => {});
         auth.signOut().catch(() => {});
@@ -3190,6 +3285,21 @@
         state.user = normalizeProfileFromServer(val);
         if (state.screen === 'lobby') renderLobby();
         if (state.screen === 'select') renderSelectRoster();
+        if (fight.active) updateFightBadges();
+      });
+
+      // Live Top 100 leaderboard sync (mantiene el emblema Top Global actualizado en tiempo real)
+      listen(db.ref('leaderboard').orderByChild('battlePoints').limitToLast(100), 'value', snap => {
+        const arr = [];
+        snap.forEach(ch => {
+          const v = ch.val();
+          if (v && (v.battlePoints || 0) >= LEADERBOARD_MIN_BP) arr.push(v);
+        });
+        arr.sort((a, b) => (b.battlePoints || 0) - (a.battlePoints || 0));
+        state.leaderboard = arr.slice(0, 100);
+        state.top100Uids = new Set(state.leaderboard.map(e => e && e.uid).filter(Boolean));
+        if (state.screen === 'lobby') renderLeaderboardPanel();
+        if (fight.active) updateFightBadges();
       });
 
       // Friends list
@@ -3251,7 +3361,9 @@
         });
         arr.sort((a, b) => (b.battlePoints || 0) - (a.battlePoints || 0));
         state.leaderboard = arr.slice(0, 100);
+        state.top100Uids = new Set(state.leaderboard.map(e => e && e.uid).filter(Boolean));
         renderLeaderboardPanel();
+        if (fight.active) updateFightBadges();
       } catch (err) {
         box.innerHTML = `<div class="empty-msg">No se pudo cargar el Top 100.</div>`;
       }
@@ -3304,7 +3416,7 @@
       document.getElementById('heroRankName').textContent = rankObj.name;
       document.getElementById('heroRankName').style.color = rankObj.color;
       document.getElementById('heroSeasonTag').textContent = getNextQuarterLabel();
-      document.getElementById('heroRankIcon').innerHTML = rankBadgeSvg(u.rank || 0, 50);
+      document.getElementById('heroRankIcon').innerHTML = rankBadgeSvg(u.rank || 0, 62);
 
       const isGlorioso = (u.rank || 0) === 3;
       const pts = u.rankPoints || 0;
@@ -3331,9 +3443,10 @@
     function renderProfilePanel() {
       const u = state.user;
       if (!u) return;
-      const rCur = RANKS[u.rank || 0];
-      const rMax = RANKS[u.maxRank || 0];
-      const unlockedCount = CHARACTERS_REGISTRY.filter(c => u.unlockedCharacters && u.unlockedCharacters[c.id]).length;
+      const rCur = RANKS[clampRank(u.rank)];
+      const rMax = RANKS[clampRank(u.maxRank)];
+      const collectorInfo = getCollectorBadgeInfo(u);
+      const unlockedCount = collectorInfo.count;
       document.getElementById('profileBody').innerHTML = `
         <div class="kv-row">
           <span class="kv-label">Usuario</span>
@@ -3368,7 +3481,9 @@
         </div>
         <div class="kv-row">
           <span class="kv-label">Luchadores</span>
-          <span class="kv-val tabular">${unlockedCount} / ${CHARACTERS_REGISTRY.length}</span>
+          <span style="display:inline-flex;align-items:center;gap:6px;" class="kv-val tabular">
+            ${badgeImgHtml(collectorInfo.url, collectorInfo.label, 'badge-profile')} ${unlockedCount} / ${CHARACTERS_REGISTRY.length}
+          </span>
         </div>
       `;
     }
@@ -4708,6 +4823,7 @@
       popups: [],
       dusts: [],
       seenHits: new Set(),
+      lastBadgesSig: '',
       syncAccum: 0,
       disconnectTimer: null,
       disconnectCountdown: 0,
@@ -4789,10 +4905,12 @@
       fight.popups = [];
       fight.dusts = [];
       fight.seenHits = new Set();
+      fight.lastBadgesSig = '';
       fight.matchFinishedHandled = false;
       fight.hitstop = 0;
       fight.shake = 0;
       fight.mirrorP2 = cfg.p1CharId === cfg.p2CharId;
+      state.fightOppMeta = null;
 
       const myUpgrades = (state.user && state.user.upgrades) || {};
       let p1Up = myUpgrades, p2Up = {};
@@ -4804,6 +4922,15 @@
         p2Up = state.roomData.players.p2.upgrades || {};
         p1Name = state.roomData.players.p1.username || p1Name;
         p2Name = state.roomData.players.p2.username || p2Name;
+        const oppRole = fight.myRole === 'p1' ? 'p2' : 'p1';
+        const oppP = state.roomData.players[oppRole];
+        if (oppP) {
+          state.fightOppMeta = {
+            uid: oppP.uid || null,
+            rank: clampRank(oppP.rank),
+            unlockedCharacters: oppP.unlockedCharacters || null
+          };
+        }
       } else if (cfg.mode === 'survival') {
         const lv = Math.min(UPGRADE_MAX_LEVEL, Math.floor(state.survivalStreak / 2));
         p2Up = { hp: lv, dmg: lv, res: Math.min(8, Math.floor(lv * 0.7)), blk: Math.min(8, Math.floor(lv * 0.6)) };
@@ -4825,6 +4952,7 @@
       showScreen('fight');
       resizeFightCanvas();
       beginRound(false);
+      updateFightBadges(true);
 
       if (fight.online && db && fight.roomId) {
         attachOnlineCombatSync();
@@ -4926,6 +5054,59 @@
       const makePips = wins => Array.from({ length: fight.roundWinsNeeded }, (_, i) => `<span class="round-pip ${i < wins ? 'won' : ''}"></span>`).join('');
       document.getElementById('hudP1Pips').innerHTML = makePips(fight.p1Wins);
       document.getElementById('hudP2Pips').innerHTML = makePips(fight.p2Wins);
+      updateFightBadges();
+    }
+
+    function buildFighterBadgesData(meta) {
+      if (!meta) return null;
+      const rIdx = clampRank(meta.rank);
+      const col = getCollectorBadgeInfo(meta);
+      const top = isUidInTop100(meta.uid);
+      return { rIdx, rName: RANKS[rIdx].name, colKey: col.key, colUrl: col.url, colLabel: col.label, top };
+    }
+
+    function renderBadgesRowHtml(info) {
+      if (!info) return '';
+      const parts = [
+        badgeImgHtml(getRankBadgeUrl(info.rIdx), `Rango ${info.rName}`, 'badge-hud'),
+        badgeImgHtml(info.colUrl, info.colLabel, 'badge-hud')
+      ];
+      if (info.top) {
+        parts.push(badgeImgHtml(BADGE_ASSETS.topGlobal, 'Top Global 100', 'badge-hud'));
+      }
+      return parts.join('');
+    }
+
+    function updateFightBadges(force = false) {
+      const p1El = document.getElementById('hudP1Badges');
+      const p2El = document.getElementById('hudP2Badges');
+      if (!p1El || !p2El) return;
+
+      let p1Meta = null;
+      let p2Meta = null;
+      if (fight.online) {
+        const oppRole = fight.myRole === 'p1' ? 'p2' : 'p1';
+        const fallbackOpp = (state.roomData && state.roomData.players && state.roomData.players[oppRole]) || null;
+        const oppMeta = state.fightOppMeta || fallbackOpp;
+        if (fight.myRole === 'p2') {
+          p1Meta = oppMeta;
+          p2Meta = state.user;
+        } else {
+          p1Meta = state.user;
+          p2Meta = oppMeta;
+        }
+      } else {
+        p1Meta = state.user;
+        p2Meta = null;
+      }
+
+      const d1 = buildFighterBadgesData(p1Meta);
+      const d2 = buildFighterBadgesData(p2Meta);
+      const sig = `${d1 ? `${d1.rIdx}:${d1.colKey}:${d1.top ? 1 : 0}` : 'none'}|${d2 ? `${d2.rIdx}:${d2.colKey}:${d2.top ? 1 : 0}` : 'none'}`;
+      if (!force && sig === fight.lastBadgesSig) return;
+      fight.lastBadgesSig = sig;
+      p1El.innerHTML = renderBadgesRowHtml(d1);
+      p2El.innerHTML = renderBadgesRowHtml(d2);
     }
 
     function setFighterAnim(f, name) {
@@ -5858,12 +6039,39 @@
       setActiveRoomTracking(roomId);
 
       // Verificar primero que la sala no esté ya cerrada antes de marcar presencia conectada
+      let oppBadgeListenerAttached = false;
+      const attachOppBadgeListener = oppUid => {
+        if (!oppUid || oppBadgeListenerAttached || !fight.active || fight.roomId !== roomId) return;
+        oppBadgeListenerAttached = true;
+        listenRoom(db.ref(`users/${oppUid}`), 'value', oppSnap => {
+          const ov = oppSnap.val();
+          if (!ov || !fight.active || fight.roomId !== roomId) return;
+          state.fightOppMeta = {
+            uid: oppUid,
+            rank: clampRank(ov.rank),
+            unlockedCharacters: ov.unlockedCharacters || {}
+          };
+          updateFightBadges();
+        });
+      };
+      if (state.fightOppMeta && state.fightOppMeta.uid) {
+        attachOppBadgeListener(state.fightOppMeta.uid);
+      }
+
       roomRef.once('value').then(initSnap => {
         const initRoom = initSnap.val();
         if (!fight.active || fight.roomId !== roomId) return;
         if (isRoomClosed(initRoom)) {
           handleClosedOnlineRoom(initRoom, roomId);
           return;
+        }
+        const oppP = initRoom && initRoom.players && initRoom.players[oppRole];
+        if (oppP && oppP.uid) {
+          if (!state.fightOppMeta) {
+            state.fightOppMeta = { uid: oppP.uid, rank: clampRank(oppP.rank), unlockedCharacters: oppP.unlockedCharacters || null };
+            updateFightBadges();
+          }
+          attachOppBadgeListener(oppP.uid);
         }
         const myPresRef = roomRef.child(`presence/${fight.myRole}`);
         myPresRef.onDisconnect().set({ connected: false, disconnectedAt: firebase.database.ServerValue.TIMESTAMP });
@@ -6534,6 +6742,15 @@
       }
       STAGES_REGISTRY.forEach(loadStageImage);
       CHARACTERS_REGISTRY.slice(0, 2).forEach(loadSpriteSheet);
+      [
+        ...Object.values(BADGE_ASSETS.ranks),
+        ...Object.values(BADGE_ASSETS.collector),
+        BADGE_ASSETS.topGlobal
+      ].forEach(url => {
+        const img = new Image();
+        img.referrerPolicy = 'no-referrer';
+        img.src = url;
+      });
 
       if (firebaseReady && auth) {
         auth.onAuthStateChanged(fbUser => {
