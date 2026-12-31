@@ -2256,6 +2256,10 @@
       return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
     }
 
+    function sanitizeRtdbKey(raw) {
+      return String(raw || '').replace(/[.#$[\]/]/g, '_');
+    }
+
     function clampRank(rankIdx) {
       return Math.min(3, Math.max(0, Math.floor(Number(rankIdx) || 0)));
     }
@@ -3331,17 +3335,27 @@
       });
     }
 
-    function syncLeaderboardEntry() {
-      if (state.isLocalMode || !db || !state.user) return;
-      if ((state.user.battlePoints || 0) >= LEADERBOARD_MIN_BP) {
-        db.ref(`leaderboard/${state.user.uid}`).set({
-          uid: state.user.uid,
-          username: state.user.username,
-          shortId: state.user.shortId,
-          battlePoints: state.user.battlePoints || 0,
-          rank: state.user.rank || 0,
-          updatedAt: Date.now()
-        }).catch(() => {});
+    async function syncLeaderboardEntry(profileOverride) {
+      const targetUser = profileOverride || state.user;
+      if (state.isLocalMode || !db || !targetUser || !targetUser.uid) return;
+      const bp = Math.max(0, Math.floor(Number(targetUser.battlePoints) || 0));
+      if (bp >= LEADERBOARD_MIN_BP) {
+        try {
+          await db.ref(`leaderboard/${targetUser.uid}`).set({
+            uid: targetUser.uid,
+            username: targetUser.username || 'Luchador',
+            shortId: targetUser.shortId || 'LCH-0000',
+            battlePoints: bp,
+            rank: clampRank(targetUser.rank),
+            updatedAt: Date.now()
+          });
+        } catch (err) {
+          console.error('[LeaderboardSync] Error al actualizar leaderboard:', err && (err.code || err.message || err), {
+            uid: targetUser.uid,
+            battlePoints: bp,
+            rank: clampRank(targetUser.rank)
+          });
+        }
       }
     }
 
@@ -4030,8 +4044,8 @@
       // Listener principal sobre asignación directa matchmakingAssignments/<myUid>
       listenRoom(myAssignRef, 'value', snap => {
         const assign = snap.val();
-        if (assign && (assign.matchId || assign.roomId)) {
-          handleRoomFound(assign.matchId || assign.roomId);
+        if (assign && (assign.roomId || assign.matchId)) {
+          handleRoomFound(assign.roomId || assign.matchId);
         }
       });
 
@@ -4064,11 +4078,13 @@
           const stage = pickRandomStage();
           const roomRef = db.ref('rooms').push();
           const roomId = roomRef.key;
+          const uniqueMatchId = sanitizeRtdbKey(`${roomId}_${nowTs}`);
 
           const roomPayload = {
             mode: 'rank',
             stageId: stage.id,
-            matchId: roomId,
+            roomId,
+            matchId: uniqueMatchId,
             player1: myUid,
             player2: opp.uid,
             status: 'selecting',
@@ -4099,10 +4115,10 @@
 
           // 3. Escribir la asignación directa para ambos jugadores antes de borrarlos de la cola
           await Promise.all([
-            db.ref(`matchmakingAssignments/${opp.uid}`).set({ matchId: roomId, roomId, createdAt: nowTs }),
-            db.ref(`matchmakingAssignments/${myUid}`).set({ matchId: roomId, roomId, createdAt: nowTs }),
-            db.ref(`matchmaking_queue/${opp.uid}`).update({ roomId, matchId: roomId, matchedWith: myUid }).catch(() => {}),
-            myQueueRef.update({ roomId, matchId: roomId, matchedWith: opp.uid }).catch(() => {})
+            db.ref(`matchmakingAssignments/${opp.uid}`).set({ matchId: uniqueMatchId, roomId, createdAt: nowTs }),
+            db.ref(`matchmakingAssignments/${myUid}`).set({ matchId: uniqueMatchId, roomId, createdAt: nowTs }),
+            db.ref(`matchmaking_queue/${opp.uid}`).update({ roomId, matchId: uniqueMatchId, matchedWith: myUid }).catch(() => {}),
+            myQueueRef.update({ roomId, matchId: uniqueMatchId, matchedWith: opp.uid }).catch(() => {})
           ]);
 
           await handleRoomFound(roomId);
@@ -5682,33 +5698,42 @@
             const officialLoserUid = (cur.players && cur.players[loserRole] && cur.players[loserRole].uid)
               || (loserRole === 'p1' ? cur.player1 : cur.player2)
               || candidateLoserUid;
+            const finishedTs = Date.now();
+            cur.matchId = sanitizeRtdbKey(cur.matchId || `${roomId}_${cur.createdAt || finishedTs}`);
             cur.status = 'finished';
             cur.winner = officialWinnerUid;
             cur.loser = officialLoserUid;
             cur.winnerUid = officialWinnerUid;
             cur.winnerRole = winnerRole;
             cur.endReason = normalizedReason;
-            cur.finishedAt = Date.now();
-            cur.endedAt = cur.finishedAt;
+            cur.finishedAt = finishedTs;
+            cur.endedAt = finishedTs;
             return cur;
           });
           committed = tx.committed;
           finalRoom = tx.snapshot.val();
-        } catch (e) {}
+        } catch (e) {
+          console.error('[RankConclude] Error en transacción de cierre de sala:', e && (e.code || e.message || e), { roomId, winnerRole });
+        }
 
         // Respaldo garantizado si la transacción no dejó status: "finished"
         if (!finalRoom || (finalRoom.status !== 'finished' && finalRoom.status !== 'ended')) {
+          const finishedTs = Date.now();
+          const fallbackMatchId = sanitizeRtdbKey(localRoomData.matchId || `${roomId}_${localRoomData.createdAt || finishedTs}`);
           const patch = {
+            matchId: fallbackMatchId,
             status: 'finished',
             winner: candidateWinnerUid,
             loser: candidateLoserUid,
             winnerUid: candidateWinnerUid,
             winnerRole,
             endReason: normalizedReason,
-            finishedAt: Date.now(),
-            endedAt: Date.now()
+            finishedAt: finishedTs,
+            endedAt: finishedTs
           };
-          await db.ref(`rooms/${roomId}`).update(patch).catch(() => {});
+          await db.ref(`rooms/${roomId}`).update(patch).catch(err => {
+            console.error('[RankConclude] Error en update de respaldo de sala:', err && (err.code || err.message || err), { roomId, winnerRole });
+          });
           finalRoom = Object.assign({}, localRoomData, patch, { mode: fight.mode });
         } else if (!committed) {
           finalRoom = Object.assign({}, localRoomData, finalRoom);
@@ -5844,9 +5869,10 @@
         acknowledgeClosedRoom(roomId);
       }, 4200);
 
-      // Aplicar recompensas/puntos una sola vez por matchId
+      // Aplicar recompensas/puntos una sola vez por matchId único (compatible con revanchas)
+      const uniqueMatchId = sanitizeRtdbKey(room.matchId || `${roomId}_${room.createdAt || room.finishedAt || 0}`);
       const settlement = await Promise.race([
-        applyMatchSettlementOnce(roomId, mode, didIWin, opp),
+        applyMatchSettlementOnce(roomId, mode, didIWin, opp, uniqueMatchId),
         new Promise(res => setTimeout(() => res({ alreadySettled: false, coinReward: 0, timedOut: true }), 3200))
       ]);
 
@@ -5854,7 +5880,9 @@
       if (linesEl && state.showingClosedRoomId === roomId) {
         const summaryLines = [];
         if (mode === 'rank') {
-          if (settlement.alreadySettled) {
+          if (settlement.error) {
+            summaryLines.push('Error al guardar puntos en Firebase. Revisa la consola.');
+          } else if (settlement.alreadySettled) {
             summaryLines.push(didIWin ? 'Victoria ya registrada en tu perfil.' : 'Derrota ya registrada en tu perfil.');
           } else if (settlement.timedOut) {
             summaryLines.push('Sincronizando puntos y recompensas...');
@@ -5889,41 +5917,50 @@
       showScreen('lobby');
     }
 
-    async function applyMatchSettlementOnce(matchId, mode, won, oppData) {
-      if (!db || !state.user || !matchId || state.isLocalMode) {
+    async function applyMatchSettlementOnce(roomId, mode, won, oppData, explicitMatchId) {
+      if (!db || !state.user || !roomId || state.isLocalMode) {
         return { alreadySettled: false, coinReward: 0 };
       }
+      const myUid = state.user.uid;
       // Verificar estado oficial de la sala en Firebase antes de acreditar Rank
       let verifiedWon = Boolean(won);
+      let resolvedMatchId = explicitMatchId ? sanitizeRtdbKey(explicitMatchId) : '';
       if (mode === 'rank') {
         try {
-          const rSnap = await db.ref(`rooms/${matchId}`).once('value');
+          const rSnap = await db.ref(`rooms/${roomId}`).once('value');
           const r = rSnap.val();
           if (!r || (r.status !== 'finished' && r.status !== 'ended')) {
             return { alreadySettled: false, coinReward: 0, timedOut: true };
           }
+          if (!resolvedMatchId) {
+            resolvedMatchId = sanitizeRtdbKey(r.matchId || `${roomId}_${r.createdAt || r.finishedAt || 0}`);
+          }
           const officialWinner = r.winner || r.winnerUid || null;
           if (officialWinner) {
-            verifiedWon = officialWinner === state.user.uid;
+            verifiedWon = officialWinner === myUid;
           }
         } catch (e) {
-          return { alreadySettled: false, coinReward: 0, timedOut: true };
+          console.error('[RankSettlement] Error al leer sala oficial:', e && (e.code || e.message || e), { roomId, uid: myUid });
+          return { alreadySettled: false, coinReward: 0, error: e && (e.code || e.message || 'read_room_failed') };
         }
       }
+      if (!resolvedMatchId) resolvedMatchId = sanitizeRtdbKey(`${roomId}_${Date.now()}`);
+
       let alreadySettled = false;
       let appliedCoinReward = 0;
+      let errorCode = null;
       try {
-        const tx = await db.ref(`users/${state.user.uid}`).transaction(cur => {
+        const tx = await db.ref(`users/${myUid}`).transaction(cur => {
           alreadySettled = false;
           appliedCoinReward = 0;
           if (!cur) return cur;
           cur.settledMatches = cur.settledMatches || {};
-          if (cur.settledMatches[matchId]) {
+          if (cur.settledMatches[resolvedMatchId]) {
             alreadySettled = true;
-            appliedCoinReward = cur.settledMatches[matchId].coinReward || 0;
-            return; // Evita duplicar recompensas, puntos o victorias/derrotas
+            appliedCoinReward = cur.settledMatches[resolvedMatchId].coinReward || 0;
+            return; // Evita duplicar recompensas, puntos o victorias/derrotas en el mismo matchId
           }
-          const curRank = Math.min(3, Math.max(0, Math.floor(Number(cur.rank) || 0)));
+          const curRank = clampRank(cur.rank);
           const coinReward = (mode === 'rank' && verifiedWon) ? ((RANKS[curRank] && RANKS[curRank].coinReward) || 0) : 0;
           appliedCoinReward = coinReward;
           if (mode === 'rank') {
@@ -5952,29 +5989,64 @@
             }
             cur.rank = r;
             cur.rankPoints = pts;
-            if (r > (Number(cur.maxRank) || 0)) cur.maxRank = r;
+            const prevMax = Math.max(0, Math.floor(Number(cur.maxRank) || 0));
+            if (r > prevMax) cur.maxRank = r;
           }
-          cur.settledMatches[matchId] = {
+          cur.settledMatches[resolvedMatchId] = {
             result: verifiedWon ? 'win' : 'loss',
             mode,
+            roomId,
             coinReward,
+            battlePointsGain: (mode === 'rank' && verifiedWon) ? RANK_WIN_BP : 0,
             settledAt: Date.now()
           };
           return cur;
         });
-        const settledEntry = tx.snapshot && tx.snapshot.child(`settledMatches/${matchId}`).val();
-        if (!tx.committed && settledEntry) {
-          alreadySettled = true;
-          appliedCoinReward = settledEntry.coinReward || 0;
+
+        const updatedRaw = tx.snapshot && tx.snapshot.val();
+        const settledEntry = tx.snapshot && tx.snapshot.child(`settledMatches/${resolvedMatchId}`).val();
+        if (!tx.committed) {
+          if (settledEntry) {
+            alreadySettled = true;
+            appliedCoinReward = settledEntry.coinReward || 0;
+          } else {
+            errorCode = 'tx_not_committed';
+            console.error('[RankSettlement] Transacción no confirmada en users/' + myUid, {
+              roomId,
+              matchId: resolvedMatchId,
+              mode,
+              verifiedWon,
+              committed: tx.committed
+            });
+          }
+        } else {
+          if (updatedRaw) {
+            const freshProfile = normalizeProfileFromServer(updatedRaw);
+            if (freshProfile) {
+              state.user = freshProfile;
+              if (state.screen === 'lobby') renderLobby();
+              if (mode === 'rank') {
+                await syncLeaderboardEntry(freshProfile);
+              }
+            }
+          } else if (mode === 'rank') {
+            await syncLeaderboardEntry();
+          }
+          if (oppData && oppData.uid) {
+            await recordHistoryRival(verifiedWon ? 'win' : 'loss', mode, oppData);
+          }
         }
-        if (tx.committed && mode === 'rank') {
-          syncLeaderboardEntry();
-        }
-        if (tx.committed && oppData && oppData.uid) {
-          await recordHistoryRival(verifiedWon ? 'win' : 'loss', mode, oppData);
-        }
-      } catch (e) {}
-      return { alreadySettled, coinReward: appliedCoinReward };
+      } catch (e) {
+        errorCode = e && (e.code || e.message || 'settlement_error');
+        console.error('[RankSettlement] Error de permisos o escritura en users/' + myUid + ':', errorCode, e, {
+          roomId,
+          matchId: resolvedMatchId,
+          mode,
+          verifiedWon,
+          attemptedBattlePointsGain: (mode === 'rank' && verifiedWon) ? RANK_WIN_BP : 0
+        });
+      }
+      return { alreadySettled, coinReward: appliedCoinReward, error: errorCode };
     }
 
     const claimedSurvivalLocal = new Set();
