@@ -721,54 +721,63 @@
       letter-spacing: 0.06em;
     }
     .roster-strip {
-      display: flex;
-      align-items: stretch;
-      justify-content: flex-start;
-      gap: 10px;
+      display: grid;
+      grid-template-columns: repeat(10, minmax(84px, 1fr));
+      grid-auto-rows: minmax(76px, auto);
+      align-content: start;
+      gap: 8px;
       flex-shrink: 0;
       width: 100%;
+      max-height: clamp(148px, 28dvh, 220px);
       overflow-x: auto;
-      overflow-y: hidden;
+      overflow-y: auto;
       -webkit-overflow-scrolling: touch;
-      overscroll-behavior-x: contain;
-      scroll-snap-type: x proximity;
-      scroll-padding-inline: 8px;
+      overscroll-behavior: contain;
       padding: 6px 8px 10px;
-      touch-action: pan-x;
+      touch-action: pan-x pan-y;
       scrollbar-width: thin;
-      scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+      scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
     }
-    .roster-strip::-webkit-scrollbar { height: 5px; }
+    .roster-strip::-webkit-scrollbar { width: 5px; height: 5px; }
     .roster-strip::-webkit-scrollbar-track { background: transparent; }
-    .roster-strip::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.24); border-radius: 999px; }
-    .roster-strip::before,
-    .roster-strip::after {
-      content: '';
-      margin: auto;
-    }
+    .roster-strip::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.28); border-radius: 999px; }
     .char-card {
-      width: 152px;
-      flex-shrink: 0;
-      scroll-snap-align: start;
-      padding: 10px 12px;
+      width: 100%;
+      min-width: 84px;
+      min-height: 76px;
+      padding: 7px 8px;
       border-radius: 10px;
       background: var(--surface);
       border: 1px solid var(--border);
       text-align: left;
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      justify-content: space-between;
+      gap: 4px;
+      overflow: hidden;
+    }
+    .char-card img {
+      object-fit: contain;
     }
     .char-card.selected-p1 { border-color: var(--crimson); background: rgba(220, 38, 38, 0.14); }
     .char-card.selected-p2 { border-color: var(--diamond); }
     .char-card.locked { opacity: 0.88; border-style: dashed; }
     .char-card-name {
       font-family: var(--font-display);
-      font-size: 22px;
+      font-size: 16px;
       font-weight: 800;
-      line-height: 1;
+      line-height: 1.05;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .char-card-style { font-size: 12px; color: var(--muted); }
+    .char-card-style {
+      font-size: 10px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     .select-footer {
       display: flex;
       align-items: center;
@@ -1271,10 +1280,18 @@
       .lobby-main { padding: 10px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left)); gap: 10px; }
       .mode-card { min-height: 92px; padding: 12px 14px; }
       .mode-card-title { font-size: 22px; }
-      .select-arena { gap: 10px; }
-      .select-preview { max-height: 220px; padding: 10px; }
-      .char-card { width: 132px; padding: 8px 10px; }
-      .char-card-name { font-size: 18px; }
+      #selectScreen { padding: 10px 14px 12px; gap: 8px; }
+      .select-arena { gap: 8px; }
+      .select-preview { max-height: 165px; padding: 8px; }
+      .roster-strip {
+        grid-template-columns: repeat(10, minmax(84px, 1fr));
+        grid-auto-rows: minmax(64px, auto);
+        max-height: clamp(118px, 31dvh, 148px);
+        gap: 6px;
+        padding: 4px 6px 6px;
+      }
+      .char-card { width: 100%; min-width: 84px; min-height: 64px; padding: 6px 7px; }
+      .char-card-name { font-size: 14px; }
       .fhud-name { font-size: 17px; }
       .fhud-sub { font-size: 11px; }
       .hp-track { height: 14px; }
@@ -1507,7 +1524,7 @@
         <div id="selectModeTitle" class="select-title">Selección de luchador</div>
         <div id="selectModeSub" style="font-size:13px;color:var(--muted);">Elige tu personaje antes de que el tiempo termine</div>
       </div>
-      <div id="selectTimer" class="select-timer tabular">20</div>
+      <div id="selectTimer" class="select-timer tabular">45</div>
       <button id="selectCancelBtn" class="btn-secondary" type="button" data-action="cancelSelection">Volver</button>
     </div>
 
@@ -2163,7 +2180,7 @@
     const MAX_HISTORY = 5;
     const UPGRADE_MAX_LEVEL = 8;
     const UPGRADE_BASE_COST = 25;
-    const SELECT_TIMEOUT_SEC = 20;
+    const SELECT_TIMEOUT_SEC = 45;
     const ROUND_TIME_SEC = 60;
     const DISCONNECT_WIN_SEC = 5;
     const SURVIVAL_DIAMOND_REWARD = 3;
@@ -4499,7 +4516,27 @@
       document.getElementById('p2SelLabel').textContent = state.selectMode === 'practice' ? 'CPU' : (state.selectMode === 'survival' ? 'RIVAL IA' : 'JUGADOR 2');
       document.getElementById('practiceToggleWrap').classList.toggle('hidden', state.selectMode !== 'practice');
       document.getElementById('selectCancelBtn').classList.toggle('hidden', state.selectMode === 'rank');
-      state.selectTimer = SELECT_TIMEOUT_SEC;
+
+      const isOnlineSelect = (state.selectMode === 'rank' || state.selectMode === 'friendly') && db && state.activeRoomId;
+      if (isOnlineSelect) {
+        const roomRef = db.ref(`rooms/${state.activeRoomId}`);
+        let deadline = state.roomData && Number(state.roomData.selectDeadline);
+        if (!deadline || !Number.isFinite(deadline) || deadline <= Date.now()) {
+          deadline = Date.now() + SELECT_TIMEOUT_SEC * 1000;
+          roomRef.child('selectDeadline').transaction(cur => (cur && Number(cur) > Date.now()) ? cur : deadline).catch(() => {});
+        }
+        state.selectTimer = Math.max(1, Math.min(SELECT_TIMEOUT_SEC, Math.ceil((deadline - Date.now()) / 1000)));
+        listenRoom(roomRef.child('selectDeadline'), 'value', snap => {
+          const dl = Number(snap.val());
+          if (dl && Number.isFinite(dl) && state.screen === 'select') {
+            state.selectTimer = Math.max(0, Math.min(SELECT_TIMEOUT_SEC, Math.ceil((dl - Date.now()) / 1000)));
+            updateSelectTimerUI();
+          }
+        });
+      } else {
+        state.selectTimer = SELECT_TIMEOUT_SEC;
+      }
+
       updateSelectTimerUI();
       showScreen('select');
       renderSelectRoster();
@@ -4545,9 +4582,9 @@
         const selP2 = state.p2CharId === c.id;
         return `
           <button class="char-card ${selP1 ? 'selected-p1' : ''} ${selP2 && !selP1 ? 'selected-p2' : ''} ${!unlocked ? 'locked' : ''}" type="button" data-action="pickCharacter" data-a1="${escapeHtml(c.id)}">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <span style="width:12px;height:12px;border-radius:3px;background:${c.fallbackColor};display:inline-block;flex-shrink:0;"></span>
-              <span style="font-size:11px;color:${unlocked ? 'var(--dim)' : '#7dd3fc'};display:inline-flex;align-items:center;gap:3px;white-space:nowrap;">${unlocked ? (c.tier === 'special' ? 'Especial' : 'Disponible') : `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>${c.diamondCost} diam.`}</span>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;min-width:0;">
+              <span style="width:10px;height:10px;border-radius:3px;background:${c.fallbackColor};display:inline-block;flex-shrink:0;"></span>
+              <span style="font-size:9.5px;color:${unlocked ? 'var(--dim)' : '#7dd3fc'};display:inline-flex;align-items:center;gap:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${unlocked ? (c.tier === 'special' ? 'Esp.' : 'Libre') : `<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>${c.diamondCost} d.`}</span>
             </div>
             <div class="char-card-name">${escapeHtml(c.name)}</div>
             <div class="char-card-style">${escapeHtml(c.fightingStyle)}</div>
@@ -5179,12 +5216,69 @@
       return true;
     }
 
+    function getAttackHeight(kind) {
+      if (kind === 'low' || kind === 'high' || kind === 'special') return kind;
+      if (kind === 'crouchAttack') return 'low';
+      return 'high';
+    }
+
     function applyCombatHit(attacker, defender, kind, fromNetwork = false, netPayload = null) {
       if (defender.hp <= 0 || fight.phase !== 'fighting' || fight.waitingRoundResult) return;
       const isSpecial = kind === 'special';
-      const baseDmg = isSpecial ? attacker.stats.specialDmg : attacker.stats.basicDmg;
-      const blocked = fromNetwork && netPayload ? Boolean(netPayload.blocked) : defender.blocking;
+      const attackHeight = (fromNetwork && netPayload && netPayload.attackHeight)
+        ? netPayload.attackHeight
+        : getAttackHeight(kind);
+      const defenderCrouching = (fromNetwork && netPayload && typeof netPayload.isCrouching === 'boolean')
+        ? netPayload.isCrouching
+        : Boolean(defender.crouching);
+      const rawBlocked = (fromNetwork && netPayload && typeof netPayload.blocked === 'boolean')
+        ? netPayload.blocked
+        : Boolean(defender.blocking);
 
+      // Ataque normal de pie (high) vs. rival agachado sin bloquear -> ESQUIVADO (pasa por encima)
+      const evaded = (fromNetwork && netPayload && netPayload.evaded === true)
+        || (!fromNetwork && attackHeight === 'high' && defenderCrouching && !rawBlocked);
+
+      if (evaded) {
+        const dodgeX = defender.x;
+        const dodgeY = defender.y - 122;
+        spawnSparks(dodgeX, dodgeY, '#cbd5e1', 7);
+        spawnDust(dodgeX - defender.facing * 12, dodgeY);
+        spawnPopup(dodgeX, defender.y - 148, 'ESQUIVADO', '#e2e8f0');
+        AudioSys.swing();
+        if (fight.online && !fromNetwork && db && fight.roomId) {
+          const hitId = `${attacker.role}_${fight.roundSeq}_${attacker.attackSeq}_${Date.now()}`;
+          fight.seenHits.add(hitId);
+          db.ref(`rooms/${fight.roomId}/hits/${hitId}`).set({
+            hitId,
+            roundSeq: fight.roundSeq,
+            attackerRole: attacker.role,
+            defenderRole: defender.role,
+            kind,
+            attackHeight,
+            isCrouching: defenderCrouching,
+            damage: 0,
+            blocked: false,
+            evaded: true,
+            ts: Date.now()
+          }).catch(() => {});
+        }
+        return;
+      }
+
+      // Altura de bloqueo:
+      // - ataque bajo (low) solo se bloquea agachado (crouching && blocking). Si bloquea de pie -> golpe limpio.
+      // - ataque alto (high) o especial se bloquea si está cubriéndose.
+      let blocked;
+      if (fromNetwork && netPayload && typeof netPayload.blocked === 'boolean') {
+        blocked = netPayload.blocked;
+      } else if (attackHeight === 'low') {
+        blocked = Boolean(rawBlocked && defenderCrouching);
+      } else {
+        blocked = rawBlocked;
+      }
+
+      const baseDmg = isSpecial ? attacker.stats.specialDmg : attacker.stats.basicDmg;
       let finalDmg;
       if (fromNetwork && netPayload && typeof netPayload.damage === 'number') {
         finalDmg = netPayload.damage;
@@ -5196,7 +5290,7 @@
 
       defender.hp = Math.max(0, defender.hp - finalDmg);
       const hitX = (attacker.x + defender.x) * 0.5 + defender.facing * -8;
-      const hitY = defender.crouching ? defender.y - 68 : defender.y - 118;
+      const hitY = attackHeight === 'low' ? defender.y - 46 : (defenderCrouching ? defender.y - 68 : defender.y - 118);
 
       if (blocked) {
         defender.shieldFlash = 0.24;
@@ -5236,8 +5330,11 @@
           attackerRole: attacker.role,
           defenderRole: defender.role,
           kind,
+          attackHeight,
+          isCrouching: defenderCrouching,
           damage: finalDmg,
           blocked,
+          evaded: false,
           ts: Date.now()
         }).catch(() => {});
       }
@@ -5327,7 +5424,8 @@
             if (ctrl.down && f.grounded) {
               f.crouching = true;
               f.vx = 0;
-              if (oppAttackingNear) {
+              const oppHeight = getAttackHeight(opp.attackHeightNet || opp.attackKind || opp.anim);
+              if (oppAttackingNear && (holdingBack || oppHeight === 'low')) {
                 f.blocking = true;
                 setFighterAnim(f, 'crouchBlock');
               } else {
@@ -6210,7 +6308,8 @@
         opp.y = st.y;
         opp.facing = st.facing;
         opp.blocking = Boolean(st.blocking);
-        opp.crouching = Boolean(st.crouching);
+        opp.crouching = Boolean(typeof st.isCrouching === 'boolean' ? st.isCrouching : st.crouching);
+        opp.attackHeightNet = st.attackHeight || null;
         opp.backdashActiveNet = Boolean(st.backdash);
         if (opp.anim !== st.anim) {
           opp.anim = st.anim;
@@ -6249,6 +6348,8 @@
         special: Math.round(me.special),
         blocking: me.blocking,
         crouching: me.crouching,
+        isCrouching: Boolean(me.crouching),
+        attackHeight: isAttackAnim(me.anim) ? getAttackHeight(me.attackKind || me.anim) : null,
         backdash: me.backdashTimer > 0,
         ts: Date.now()
       }).catch(() => {});
