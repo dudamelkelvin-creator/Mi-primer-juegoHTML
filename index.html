@@ -3140,18 +3140,83 @@
       }
     }
 
+    async function ensureShortIdMapping(shortId, uid, username) {
+      if (!db || !uid || !shortId) return false;
+      const normId = String(shortId).trim().toUpperCase();
+      if (!normId || !/^[A-Z0-9-]+$/.test(normId)) return false;
+      const safeName = String(username || 'Luchador').slice(0, 18);
+      try {
+        const ref = db.ref(`shortIds/${normId}`);
+        const snap = await ref.once('value');
+        const existing = snap.val();
+        if (!existing || !existing.uid) {
+          await ref.set({ uid, username: safeName });
+          return true;
+        }
+        return existing.uid === uid;
+      } catch (err) {
+        console.error('[ShortIdSync] No se pudo verificar/escribir shortIds/' + normId, err && (err.code || err.message || err));
+        return false;
+      }
+    }
+
+    async function resolvePlayerByShortId(rawShortId) {
+      if (!db) return null;
+      const targetId = String(rawShortId || '').trim().toUpperCase();
+      if (!targetId) return null;
+      // 1. Búsqueda directa en shortIds/<shortId>
+      try {
+        const snap = await db.ref(`shortIds/${targetId}`).once('value');
+        const info = snap.val();
+        if (info && info.uid) {
+          return { uid: info.uid, username: info.username || targetId, shortId: targetId };
+        }
+      } catch (err) {
+        console.error('[ShortIdLookup] Error leyendo shortIds/' + targetId, err && (err.code || err.message || err));
+      }
+      // 2. Respaldo: buscar en perfiles de users donde shortId coincida exactamente
+      try {
+        const usersSnap = await db.ref('users').once('value');
+        let matched = null;
+        usersSnap.forEach(child => {
+          if (matched) return true;
+          const u = child.val();
+          if (u && String(u.shortId || '').trim().toUpperCase() === targetId) {
+            matched = {
+              uid: u.uid || child.key,
+              username: u.username || targetId,
+              shortId: targetId
+            };
+            return true;
+          }
+        });
+        return matched;
+      } catch (err) {
+        console.error('[ShortIdLookup] Error en respaldo buscando users para ' + targetId, err && (err.code || err.message || err));
+        return null;
+      }
+    }
+
     async function generateShortId(uid, username) {
+      let shortId = '';
       try {
         const counterRef = db.ref('meta/userCounter');
         const tx = await counterRef.transaction(cur => (cur || 0) + 1);
         const num = tx.snapshot.val() || Math.floor(1000 + Math.random() * 8999);
-        const shortId = `LCH-${String(num).padStart(4, '0')}`;
-        await db.ref(`shortIds/${shortId}`).set({ uid, username });
-        return shortId;
+        shortId = `LCH-${String(num).padStart(4, '0')}`;
       } catch (err) {
-        const fallback = `LCH-${String(Math.floor(1000 + Math.random() * 9000))}`;
-        return fallback;
+        shortId = `LCH-${String(Math.floor(1000 + Math.random() * 9000))}`;
       }
+      // Garantizar siempre el registro inmediato en shortIds/<shortId> (incluso si falló meta/userCounter)
+      let ok = await ensureShortIdMapping(shortId, uid, username);
+      if (!ok) {
+        for (let i = 0; i < 4 && !ok; i++) {
+          const retryId = `LCH-${String(Math.floor(1000 + Math.random() * 9000))}`;
+          ok = await ensureShortIdMapping(retryId, uid, username);
+          if (ok) shortId = retryId;
+        }
+      }
+      return shortId;
     }
 
     function normalizeProfileFromServer(raw) {
@@ -3222,6 +3287,9 @@
         }
 
         state.user = normalizeProfileFromServer(profile);
+        if (state.user && state.user.shortId) {
+          await ensureShortIdMapping(state.user.shortId, fbUser.uid, state.user.username);
+        }
         attachUserListeners(fbUser.uid);
         syncLeaderboardEntry();
         hideLoadingOverlay();
@@ -3718,8 +3786,7 @@
         return;
       }
       try {
-        const snap = await db.ref(`shortIds/${targetId}`).once('value');
-        const info = snap.val();
+        const info = await resolvePlayerByShortId(targetId);
         if (!info || !info.uid) {
           showToast('No se encontró ningún jugador con ese ID.', 'err');
           return;
@@ -3924,8 +3991,7 @@
         if (targetId === realSender.shortId) return showErr('No puedes transferirte diamantes a ti mismo.');
         if (realSender.diamonds < amount) return showErr('Saldo insuficiente de diamantes.');
 
-        const snap = await db.ref(`shortIds/${targetId}`).once('value');
-        const receiver = snap.val();
+        const receiver = await resolvePlayerByShortId(targetId);
         if (!receiver || !receiver.uid) return showErr('No se encontró un jugador con ese ID.');
         if (receiver.uid === state.user.uid) return showErr('No puedes transferirte diamantes a ti mismo.');
 
@@ -5231,17 +5297,31 @@
       const defenderCrouching = (fromNetwork && netPayload && typeof netPayload.isCrouching === 'boolean')
         ? netPayload.isCrouching
         : Boolean(defender.crouching);
+      const defenderGrounded = (fromNetwork && netPayload && typeof netPayload.isGrounded === 'boolean')
+        ? netPayload.isGrounded
+        : Boolean(defender.grounded && defender.y >= fight.groundY - 6);
+      const defenderAirborne = !defenderGrounded;
       const rawBlocked = (fromNetwork && netPayload && typeof netPayload.blocked === 'boolean')
         ? netPayload.blocked
         : Boolean(defender.blocking);
 
-      // Ataque normal de pie (high) vs. rival agachado sin bloquear -> ESQUIVADO (pasa por encima)
-      const evaded = (fromNetwork && netPayload && netPayload.evaded === true)
-        || (!fromNetwork && attackHeight === 'high' && defenderCrouching && !rawBlocked);
+      // Esquiva por altura:
+      // - ataque agachado (low) vs. rival saltando/en el aire -> ESQUIVADO (pasa por debajo)
+      // - ataque normal de pie (high) vs. rival agachado sin bloquear -> ESQUIVADO (pasa por encima)
+      const evadeReason = (fromNetwork && netPayload && netPayload.evadeReason)
+        ? netPayload.evadeReason
+        : (!fromNetwork
+            ? (attackHeight === 'low' && defenderAirborne
+                ? 'air'
+                : (attackHeight === 'high' && defenderCrouching && !rawBlocked ? 'crouch' : null))
+            : null);
+      const evaded = (fromNetwork && netPayload && netPayload.evaded === true) || Boolean(evadeReason);
 
       if (evaded) {
         const dodgeX = defender.x;
-        const dodgeY = defender.y - 122;
+        const dodgeY = evadeReason === 'air'
+          ? Math.min(fight.groundY - 22, defender.y + 8)
+          : defender.y - 122;
         spawnSparks(dodgeX, dodgeY, '#cbd5e1', 7);
         spawnDust(dodgeX - defender.facing * 12, dodgeY);
         spawnPopup(dodgeX, defender.y - 148, 'ESQUIVADO', '#e2e8f0');
@@ -5257,9 +5337,11 @@
             kind,
             attackHeight,
             isCrouching: defenderCrouching,
+            isGrounded: defenderGrounded,
             damage: 0,
             blocked: false,
             evaded: true,
+            evadeReason: evadeReason || (attackHeight === 'low' ? 'air' : 'crouch'),
             ts: Date.now()
           }).catch(() => {});
         }
@@ -5332,6 +5414,7 @@
           kind,
           attackHeight,
           isCrouching: defenderCrouching,
+          isGrounded: defenderGrounded,
           damage: finalDmg,
           blocked,
           evaded: false,
@@ -5370,7 +5453,9 @@
           const range = f.attackKind === 'special' ? SPECIAL_RANGE : ATTACK_RANGE;
           if (!f.attackDidHit && frame >= 2 && frame <= 4) {
             const dist = Math.abs(opp.x - f.x);
-            const yOk = Math.abs(opp.y - f.y) < 120;
+            const oppAirborne = !opp.grounded || opp.y < fight.groundY - 6;
+            const isLowVsAir = getAttackHeight(f.attackKind) === 'low' && oppAirborne && opp.y > fight.groundY - 220;
+            const yOk = isLowVsAir || Math.abs(opp.y - f.y) < 120;
             if (dist <= range && yOk && Math.sign(opp.x - f.x || f.facing) === f.facing) {
               f.attackDidHit = true;
               applyCombatHit(f, opp, f.attackKind, false, null);
@@ -6309,6 +6394,11 @@
         opp.facing = st.facing;
         opp.blocking = Boolean(st.blocking);
         opp.crouching = Boolean(typeof st.isCrouching === 'boolean' ? st.isCrouching : st.crouching);
+        opp.grounded = Boolean(
+          typeof st.isGrounded === 'boolean'
+            ? st.isGrounded
+            : (typeof st.grounded === 'boolean' ? st.grounded : st.y >= fight.groundY - 6)
+        );
         opp.attackHeightNet = st.attackHeight || null;
         opp.backdashActiveNet = Boolean(st.backdash);
         if (opp.anim !== st.anim) {
@@ -6349,6 +6439,8 @@
         blocking: me.blocking,
         crouching: me.crouching,
         isCrouching: Boolean(me.crouching),
+        grounded: Boolean(me.grounded),
+        isGrounded: Boolean(me.grounded),
         attackHeight: isAttackAnim(me.anim) ? getAttackHeight(me.attackKind || me.anim) : null,
         backdash: me.backdashTimer > 0,
         ts: Date.now()
